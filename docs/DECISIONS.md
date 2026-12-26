@@ -12,7 +12,7 @@ history, mark superseded decisions instead.
 | D-005 | Global identities + per-tenant memberships | Login before tenant context; one person, many departments | |
 | D-006 | Generated tables named by generation; additive changes ALTER, breaking changes new generation; submissions keep immutable revisions | Safe evolution without losing history | Table growth becomes a problem |
 | D-007 | Three DB roles (owner, ddl, app) with FORCE RLS on all tenant tables | Table owners bypass RLS otherwise; DDL power isolated | |
-| D-008 | JSON Schema draft-07 | RJSF compatibility; verify RJSF version in P0 | RJSF supports a newer draft by default |
+| D-008 | JSON Schema draft-07 | RJSF compatibility; verified `@rjsf/validator-ajv8@5.24.7` validates draft-07 schemas cleanly in P0 | RJSF supports a newer draft by default |
 | D-009 | Argon2id behind a PasswordHasher interface | OWASP recommendation; FIPS fallback possible | NIC mandates FIPS-validated crypto |
 | D-010 | Deferred list in SCOPE.md stays deferred | Mentor guidance: basics first | Mentor re-prioritises |
 | D-011 | Audit log is hash-chained per tenant; claims limited to "tamper-evident"; anchoring is roadmap | A DBA can rewrite a whole chain | NIC provides an anchor |

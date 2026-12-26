@@ -5,9 +5,9 @@ and passes. A requirement without a test is not "done".
 
 | ID | Requirement | Release/Phase | Verifying test | Status |
 |---|---|---|---|---|
-| RQ-01 | Tenant data is isolated; cross-tenant access returns 404 | MVP-A / P0 | rls.spec, tenant-404.spec | open |
-| RQ-02 | App role cannot run DDL; compiler role can only in schema `forms` | MVP-A / P0 | roles.spec | open |
-| RQ-03 | Passwords hashed with argon2id; refresh tokens rotate; reuse revokes family | MVP-A / P0 | auth.spec | open |
+| RQ-01 | Tenant data is isolated; cross-tenant access returns 404 | MVP-A / P0 | rls.spec, tenant-404.spec | passing (RLS DB suite; HTTP 404 per-resource in P2/P3) |
+| RQ-02 | App role cannot run DDL; compiler role can only in schema `forms` | MVP-A / P0 | roles.spec | passing (`rls.int.spec.ts`) |
+| RQ-03 | Passwords hashed with argon2id; refresh tokens rotate; reuse revokes family | MVP-A / P0 | auth.spec | passing (`auth.spec.ts`, `auth-http.spec.ts`) |
 | RQ-04 | Form Package validates against supported subset with JSON-path errors | MVP-A / P1 | compiler goldens | open |
 | RQ-05 | Generated identifiers come only from the whitelist; hostile names rejected | MVP-A / P1 | compiler hostile.spec | open |
 | RQ-06 | Diff classifies changes safe or breaking | MVP-A / P1 | diff goldens | open |

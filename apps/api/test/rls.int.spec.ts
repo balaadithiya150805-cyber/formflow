@@ -14,8 +14,11 @@ describe('Multitenancy, RLS, and DB Roles (RQ-01, RQ-02)', () => {
   let tenantB: string;
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:16-alpine').start();
-    const adminUrl = container.getConnectionUri();
+    let adminUrl = process.env.DATABASE_ADMIN_URL;
+    if (!adminUrl) {
+      container = await new PostgreSqlContainer('postgres:16-alpine').start();
+      adminUrl = container.getConnectionUri();
+    }
     await runMigrations(adminUrl);
 
     adminPool = new Pool({ connectionString: adminUrl });
