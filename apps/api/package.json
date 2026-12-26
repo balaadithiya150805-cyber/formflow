@@ -1,0 +1,48 @@
+{
+  "name": "@formflow/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src test",
+    "start:dev": "nest start --watch",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "test": "jest --config jest.config.cjs",
+    "test:int": "jest --config jest.int.config.cjs"
+  },
+  "dependencies": {
+    "@formflow/form-package-spec": "workspace:*",
+    "@formflow/schema-compiler": "workspace:*",
+    "@formflow/shared": "workspace:*",
+    "@formflow/workflow-engine": "workspace:*",
+    "@nestjs/common": "11.0.11",
+    "@nestjs/core": "11.0.11",
+    "@nestjs/platform-express": "11.0.11",
+    "@nestjs/swagger": "11.0.7",
+    "argon2": "0.41.1",
+    "cookie-parser": "1.4.7",
+    "jose": "5.9.6",
+    "kysely": "0.27.6",
+    "pg": "8.14.1",
+    "pino": "9.6.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "3.24.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "11.0.5",
+    "@nestjs/testing": "11.0.11",
+    "@testcontainers/postgresql": "10.22.0",
+    "@types/cookie-parser": "1.4.8",
+    "@types/express": "5.0.0",
+    "@types/jest": "29.5.14",
+    "@types/pg": "8.11.11",
+    "@types/supertest": "6.0.2",
+    "jest": "29.7.0",
+    "supertest": "7.0.0",
+    "ts-jest": "29.2.6",
+    "tsx": "4.19.3",
+    "typescript": "5.8.2"
+  }
+}

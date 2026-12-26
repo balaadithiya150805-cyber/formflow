@@ -24,4 +24,12 @@ history, mark superseded decisions instead.
 ## Dependency register
 | Package@version | Licence | Why needed | Alternative considered |
 |---|---|---|---|
-| TODO | | | |
+| `@nestjs/common@11.0.11`, `@nestjs/core@11.0.11`, `@nestjs/platform-express@11.0.11`, `@nestjs/swagger@11.0.7` | MIT | Backend framework and OpenAPI generation | Fastify standalone (more boilerplate for DI/OpenAPI) |
+| `kysely@0.27.6`, `pg@8.14.1` | MIT | Type-safe SQL builder + raw DDL/dynamic table support (D-002) | Prisma (rejected: cannot query runtime-generated tables) |
+| `argon2@0.41.1` | MIT | Argon2id password hashing (D-009) | Node `crypto.scrypt` |
+| `jose@5.9.6` | MIT | Asymmetric RS256 JWT signing/verification with `kid` (v5 chosen for CJS/Jest compatibility) | `jsonwebtoken` |
+| `zod@3.24.2` | MIT | Request DTO validation | `class-validator` |
+| `pino@9.6.0` | MIT | Structured logging with PII redaction | `winston` |
+| `@rjsf/core@5.24.7`, `@rjsf/utils@5.24.7`, `@rjsf/validator-ajv8@5.24.7` | Apache-2.0 | Schema-driven form rendering in React | Custom form renderer |
+| `i18next@24.2.3`, `react-i18next@15.4.1`, `lucide-react@0.483.0` | MIT / ISC | Externalised UI strings and icons | Custom i18n context |
+| `@testcontainers/postgresql@10.22.0`, `jest@29.7.0`, `supertest@7.0.0` | MIT | Unit and real-Postgres integration testing | Mocking Postgres (rejected: cannot verify RLS) |
