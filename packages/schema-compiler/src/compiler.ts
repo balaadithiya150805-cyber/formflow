@@ -1,6 +1,9 @@
 import type { PackageError } from '@formflow/form-package-spec';
 import { diffFormIR } from './diff.js';
-import { validateFormCode } from './identifiers.js';
+import {
+  exceedsPgIdentifierLimit,
+  validateFormCode,
+} from './identifiers.js';
 import { buildFormIR, type FormIR } from './ir.js';
 import { checkPayloadLimits, parseYamlPackage } from './parser.js';
 import { buildPublishPlan, type PublishPlan } from './planner.js';
@@ -11,6 +14,10 @@ export type CompileResult =
   | { ok: true; plan: PublishPlan }
   | { ok: false; errors: PackageError[] };
 
+export interface CompileOptions {
+  tenantKey?: string;
+}
+
 /**
  * Pure 8-step schema compilation pipeline (zero I/O).
  * Validates limits, draft-07 schema, supported subset, identifiers, diff, and
@@ -19,6 +26,7 @@ export type CompileResult =
 export function compileFormPackage(
   rawInput: unknown,
   previousIR?: FormIR,
+  options?: CompileOptions,
 ): CompileResult {
   const limitErrors = checkPayloadLimits(rawInput);
   if (limitErrors.length > 0) {
@@ -86,13 +94,38 @@ export function compileFormPackage(
 
   // Build candidate IR at previous generation first to classify diff
   const prevGen = previousIR?.generation ?? 1;
-  const candidateIR = buildFormIR(validated.pkg, prevGen);
+  const tenantKey = options?.tenantKey;
+  const candidateIR = buildFormIR(validated.pkg, prevGen, tenantKey);
   const diff = diffFormIR(previousIR, candidateIR);
 
   const finalGeneration =
     diff.classification === 'breaking' && previousIR ? previousIR.generation + 1 : prevGen;
   const finalIR =
-    finalGeneration === prevGen ? candidateIR : buildFormIR(validated.pkg, finalGeneration);
+    finalGeneration === prevGen
+      ? candidateIR
+      : buildFormIR(validated.pkg, finalGeneration, tenantKey);
+
+  // Enforce PostgreSQL 63-byte identifier limit on generated table & index names
+  const identErrors: PackageError[] = [];
+  if (exceedsPgIdentifierLimit(`idx_${finalIR.physicalTable}_tenant`)) {
+    identErrors.push({
+      code: 'E_IDENTIFIER_TOO_LONG',
+      path: '/manifest/code',
+      message: `Generated table/index identifier for '${finalIR.physicalTable}' exceeds PostgreSQL 63-byte limit`,
+    });
+  }
+  for (const grp of finalIR.childGroups) {
+    if (exceedsPgIdentifierLimit(`idx_${grp.tableName}_parent`)) {
+      identErrors.push({
+        code: 'E_IDENTIFIER_TOO_LONG',
+        path: `/properties/${grp.key}`,
+        message: `Generated child table/index identifier '${grp.tableName}' exceeds PostgreSQL 63-byte limit`,
+      });
+    }
+  }
+  if (identErrors.length > 0) {
+    return { ok: false, errors: identErrors };
+  }
 
   const plan = buildPublishPlan(finalIR, diff, previousIR);
   return { ok: true, plan };

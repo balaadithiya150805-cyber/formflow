@@ -138,7 +138,11 @@ function buildField(
   };
 }
 
-export function buildFormIR(pkg: FormPackageInput, generation: number): FormIR {
+export function buildFormIR(
+  pkg: FormPackageInput,
+  generation: number,
+  tenantKey?: string,
+): FormIR {
   const formCode = pkg.manifest.code;
   const schema = pkg.formSchema;
   const definitions =
@@ -179,7 +183,7 @@ export function buildFormIR(pkg: FormPackageInput, generation: number): FormIR {
       }
       childGroups.push({
         key,
-        tableName: resolveChildTableName(formCode, generation, key),
+        tableName: resolveChildTableName(formCode, generation, key, tenantKey),
         fields: childFields,
       });
       autoUi[key] = { 'ui:options': { orderable: true } };
@@ -201,7 +205,7 @@ export function buildFormIR(pkg: FormPackageInput, generation: number): FormIR {
     name: pkg.manifest.name,
     version: pkg.manifest.version,
     generation,
-    physicalTable: resolveTableName(formCode, generation),
+    physicalTable: resolveTableName(formCode, generation, tenantKey),
     fields,
     childGroups,
     workflow: pkg.workflow ?? null,

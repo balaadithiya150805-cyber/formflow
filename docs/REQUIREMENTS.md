@@ -11,8 +11,8 @@ and passes. A requirement without a test is not "done".
 | RQ-04 | Form Package validates against supported subset with JSON-path errors | MVP-A / P1 | compiler goldens | passing (`spec.spec.ts`, `compiler.spec.ts`) |
 | RQ-05 | Generated identifiers come only from the whitelist; hostile names rejected | MVP-A / P1 | compiler hostile.spec | passing (`compiler.spec.ts`) |
 | RQ-06 | Diff classifies changes safe or breaking | MVP-A / P1 | diff goldens | passing (`compiler.spec.ts`) |
-| RQ-07 | Publish runs dry run, requires approval, applies in one transaction | MVP-A / P2 | apply.int.spec | open |
-| RQ-08 | Every generated table has RLS enabled and forced | MVP-A / P2 | rls-catalog.spec | open |
+| RQ-07 | Publish runs dry run, requires approval, applies in one transaction | MVP-A / P2 | apply.int.spec | passing (`apply.int.spec.ts`) |
+| RQ-08 | Every generated table has RLS enabled and forced | MVP-A / P2 | rls-catalog.spec | passing (`apply.int.spec.ts`) |
 | RQ-09 | Published form accepts submissions with no redeploy | MVP-A / P3 | runtime.int.spec | open |
 | RQ-10 | Reference numbers are unique under concurrency | MVP-A / P3 | refnum.concurrency.spec | open |
 | RQ-11 | Resubmission creates an immutable new revision | MVP-A / P3 | revision.spec | open |

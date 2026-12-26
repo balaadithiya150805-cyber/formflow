@@ -71,7 +71,7 @@ export interface AuditLogsTable {
   payload_json: Record<string, unknown>;
   prev_hash: string;
   curr_hash: string;
-  created_at: Generated<Timestamp>;
+  created_at: ColumnType<Date, Date | string | undefined, never>;
 }
 
 export interface OutboxTable {
@@ -90,6 +90,61 @@ export interface RefCountersTable {
   last_seq: number;
 }
 
+export interface FormDefinitionsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  code: string;
+  name: string;
+  latest_version: number;
+  latest_generation: number;
+  status: 'active' | 'archived';
+  created_at: Generated<Timestamp>;
+}
+
+export interface FormVersionsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  form_definition_id: string;
+  version: number;
+  generation: number;
+  physical_table: string;
+  form_schema: Record<string, unknown>;
+  ui_schema: Record<string, unknown>;
+  ir_json: Record<string, unknown>;
+  diff_json: Record<string, unknown>;
+  status: 'published';
+  published_by: string;
+  created_at: Generated<Timestamp>;
+}
+
+export interface WorkflowVersionsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  form_version_id: string;
+  definition_json: Record<string, unknown>;
+  created_at: Generated<Timestamp>;
+}
+
+export interface LabelBundlesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  form_version_id: string;
+  lang: string;
+  bundle_version: number;
+  labels_json: Record<string, string>;
+  created_at: Generated<Timestamp>;
+}
+
+export interface RouteRegistryTable {
+  id: Generated<string>;
+  tenant_id: string;
+  form_version_id: string;
+  form_code: string;
+  routes_json: unknown[];
+  openapi_json: Record<string, unknown>;
+  created_at: Generated<Timestamp>;
+}
+
 export interface Database {
   tenants: TenantsTable;
   identities: IdentitiesTable;
@@ -100,4 +155,9 @@ export interface Database {
   audit_logs: AuditLogsTable;
   outbox: OutboxTable;
   ref_counters: RefCountersTable;
+  form_definitions: FormDefinitionsTable;
+  form_versions: FormVersionsTable;
+  workflow_versions: WorkflowVersionsTable;
+  label_bundles: LabelBundlesTable;
+  route_registry: RouteRegistryTable;
 }

@@ -7,6 +7,8 @@ import {
 import { PG_RESERVED_WORDS } from './reserved-words.js';
 
 const STORAGE_COLUMN_REGEX = /^c_[a-z][a-z0-9_]{0,40}$/;
+const TENANT_KEY_REGEX = /^[0-9a-f]{8}$/;
+export const PG_MAX_IDENTIFIER_BYTES = 63;
 
 export function quoteIdent(ident: string): string {
   return `"${ident.replace(/"/g, '""')}"`;
@@ -78,7 +80,17 @@ export function validateStorageColumn(column: string, path: string): PackageErro
   return null;
 }
 
-export function resolveTableName(formCode: string, generation: number): string {
+export function resolveTableName(
+  formCode: string,
+  generation: number,
+  tenantKey?: string,
+): string {
+  if (tenantKey !== undefined) {
+    if (!TENANT_KEY_REGEX.test(tenantKey)) {
+      throw new Error('tenantKey must be 8 lowercase hex characters');
+    }
+    return `t_${tenantKey}_f_${formCode}_g${generation}`;
+  }
   return `f_${formCode}_g${generation}`;
 }
 
@@ -86,6 +98,12 @@ export function resolveChildTableName(
   formCode: string,
   generation: number,
   groupKey: string,
+  tenantKey?: string,
 ): string {
-  return `f_${formCode}_g${generation}_${groupKey}`;
+  const base = resolveTableName(formCode, generation, tenantKey);
+  return `${base}_${groupKey}`;
+}
+
+export function exceedsPgIdentifierLimit(ident: string): boolean {
+  return new TextEncoder().encode(ident).byteLength > PG_MAX_IDENTIFIER_BYTES;
 }

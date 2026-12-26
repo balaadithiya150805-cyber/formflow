@@ -5,6 +5,7 @@ module.exports = {
   testMatch: ['<rootDir>/test/**/*.int.spec.ts'],
   testTimeout: 60000,
   moduleNameMapper: {
+    '^(\\.{1,2}/.*)\\.js$': '$1',
     '^@formflow/shared$': '<rootDir>/../../packages/shared/src/index.ts',
     '^@formflow/form-package-spec$': '<rootDir>/../../packages/form-package-spec/src/index.ts',
     '^@formflow/schema-compiler$': '<rootDir>/../../packages/schema-compiler/src/index.ts',
