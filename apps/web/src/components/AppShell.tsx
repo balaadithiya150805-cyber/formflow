@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { CheckSquare, FileCode2, FileText, Inbox, LogOut } from 'lucide-react';
+import { CheckSquare, FileCode2, FileText, Inbox, LayoutGrid, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -15,7 +15,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const navItems = [
     ...(user?.role === 'tenant_admin'
-      ? [{ to: '/hub', label: t('nav.schemaHub'), icon: FileCode2 }]
+      ? [
+          { to: '/hub', label: t('nav.schemaHub'), icon: FileCode2 },
+          { to: '/studio', label: t('nav.studio'), icon: LayoutGrid },
+        ]
       : []),
     ...(user?.role === 'officer' || user?.role === 'tenant_admin'
       ? [{ to: '/inbox', label: t('nav.inbox'), icon: CheckSquare }]

@@ -11,11 +11,10 @@ NIC-approved or certified. Never write wording that claims certification.
 - **Form Studio**: admin drag-and-drop builder, label editor, workflow designer. Built LATER.
 - Both produce the same **Form Package**; one compiler, one runtime, one workflow engine.
 
-## Current release: MVP-A (see docs/SCOPE.md, docs/STATUS.md)
-In scope: tenants, auth, RLS, compiler, apply + registry, Schema Hub, generic runtime,
-sequential workflow (approve / reject / return), audit chain.
-Out of scope until its release: parallel/conditional/delegation/escalation (MVP-B);
-Studio, labels, connectors (MVP-C); PDF/QR, email, Socket.IO, Redis, Kafka, MinIO (roadmap).
+## Current release: MVP-B — Phase P7 (Form Studio: Visual Form Builder & Drafts)
+In scope: MVP-A core + visual Form Studio builder, draft persistence, and two-way package sync.
+`@dnd-kit/*` is unlocked in `apps/web` for Form Studio.
+Deferred until later phases: Redis, BullMQ, MinIO, Mailpit, Playwright PDF, and `x-datasource` connectors (P10). Prisma remains permanently banned (PostgreSQL 16 + Kysely + `pg` only).
 If a task needs an out-of-scope feature, STOP and tell the human.
 
 ## Stack (MVP-A)

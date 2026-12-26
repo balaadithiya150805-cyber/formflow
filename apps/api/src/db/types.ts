@@ -197,6 +197,19 @@ export interface WorkflowActionsTable {
   created_at: Generated<Timestamp>;
 }
 
+export interface FormDraftsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  code: string;
+  name: string;
+  builder_model_json: Record<string, unknown>;
+  workflow_json: Record<string, unknown> | null;
+  labels_json: Record<string, unknown>;
+  updated_by: string;
+  created_at: Generated<Timestamp>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface Database {
   tenants: TenantsTable;
   identities: IdentitiesTable;
@@ -215,4 +228,5 @@ export interface Database {
   submissions: SubmissionsTable;
   submission_revisions: SubmissionRevisionsTable;
   workflow_actions: WorkflowActionsTable;
+  form_drafts: FormDraftsTable;
 }

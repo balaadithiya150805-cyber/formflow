@@ -8,6 +8,7 @@ import { FormsCataloguePage } from './pages/FormsCataloguePage';
 import { LoginPage } from './pages/LoginPage';
 import { OfficerInboxPage } from './pages/OfficerInboxPage';
 import { SchemaHubPage } from './pages/SchemaHubPage';
+import { FormStudioPage } from './pages/FormStudioPage';
 import { SubmissionsPage } from './pages/SubmissionsPage';
 
 const queryClient = new QueryClient();
@@ -20,6 +21,7 @@ function ProtectedRoutes() {
   return (
     <Routes>
       <Route path="/hub" element={<SchemaHubPage />} />
+      <Route path="/studio" element={<FormStudioPage />} />
       <Route path="/inbox" element={<OfficerInboxPage />} />
       <Route path="/forms" element={<FormsCataloguePage />} />
       <Route path="/forms/:code" element={<DynamicFormPage />} />

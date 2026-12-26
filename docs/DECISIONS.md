@@ -41,3 +41,4 @@ history, mark superseded decisions instead.
 | `@uiw/react-codemirror@4.23.10`, `@codemirror/lang-json@6.0.1`, `@codemirror/lang-yaml@6.1.1` | MIT | JSON/YAML Form Package editor in Schema Hub | Plain `<textarea>` |
 | `autoprefixer@10.4.21`, `postcss@8.5.3` | MIT | Tailwind CSS v3 PostCSS pipeline | CSS modules |
 | `@playwright/test@1.51.1`, `@axe-core/playwright@4.10.1` | Apache-2.0 / MPL-2.0 | End-to-end browser verification and WCAG 2.1 AA accessibility checks | Manual testing |
+| `@dnd-kit/core@6.3.1`, `@dnd-kit/sortable@10.0.0`, `@dnd-kit/utilities@3.2.2` | MIT | Accessible drag-and-drop + keyboard sorting in Form Studio (P7) | Native HTML5 DnD (poor keyboard/a11y support) |

@@ -15,6 +15,8 @@ import { RuntimeFormsController } from './runtime-forms/runtime-forms.controller
 import { RuntimeFormsService } from './runtime-forms/runtime-forms.service';
 import { SchemaHubController } from './schema-hub/schema-hub.controller';
 import { SCHEMA_HUB_TOKENS, SchemaHubService } from './schema-hub/schema-hub.service';
+import { FormStudioController } from './studio/studio.controller';
+import { FormStudioService } from './studio/studio.service';
 import { WorkflowController } from './workflow/workflow.controller';
 import { WorkflowService } from './workflow/workflow.service';
 
@@ -60,6 +62,7 @@ function getJwtConfig() {
     RuntimeFormsController,
     WorkflowController,
     AuditController,
+    FormStudioController,
   ],
   providers: [
     {
@@ -104,6 +107,7 @@ function getJwtConfig() {
     RuntimeFormsService,
     WorkflowService,
     AuditService,
+    FormStudioService,
   ],
 })
 export class AppModule {}

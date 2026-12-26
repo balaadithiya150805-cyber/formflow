@@ -4,6 +4,7 @@ import * as m001 from './migrations/001_core_roles_and_tables';
 import * as m002 from './migrations/002_form_registry';
 import * as m003 from './migrations/003_runtime_submissions';
 import * as m004 from './migrations/004_workflow_actions';
+import * as m005 from './migrations/005_form_drafts';
 import type { Database } from './types';
 
 const migrations: Record<string, Migration> = {
@@ -11,6 +12,7 @@ const migrations: Record<string, Migration> = {
   '002_form_registry': m002,
   '003_runtime_submissions': m003,
   '004_workflow_actions': m004,
+  '005_form_drafts': m005,
 };
 
 class StaticMigrationProvider implements MigrationProvider {

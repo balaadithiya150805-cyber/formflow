@@ -4,8 +4,8 @@ _Update at the end of every working session. A new session (human or AI) should 
 continue from this file alone._
 
 **Last updated:** 2026-12-26 by Antigravity
-**Current release:** MVP-A (Schema Hub platform core) — `v0.1.0` ready
-**Current phase:** P6 done (MVP-A complete)
+**Current release:** MVP-B (Form Studio & Multi-Language) — Phase P7 complete
+**Current phase:** P7 done — ready for P8 (Multi-language label bundles)
 
 ## Phase checklist
 | Phase | Scope | Exit criterion | Status |
@@ -17,9 +17,10 @@ continue from this file alone._
 | P4 | Schema Hub UI | Developer path works end to end in the browser | done |
 | P5 | Sequential workflow, inbox, timeline, audit chain | 1/2/3-level scenarios pass; chain verifies | done |
 | P6 | Hardening, docs, v0.1 tag | Release checklist in docs/GOVERNANCE.md done | done |
+| P7 | Form Studio: visual form builder, `form_drafts` CRUD, two-way JSON sync | Builder round-trips through compiler; drafts RLS-isolated | done |
 
 ## Next action
-Human review, `git commit`, `git tag v0.1.0`, and `git push` to release MVP-A (`v0.1.0`), then plan MVP-B.
+Begin **Phase P8**: multi-language label bundles (`en`, `ta`, `hi`) and coverage gate in Form Studio & runtime.
 
 ## Blockers and open questions for the NIC mentor
 1. Where will the code be hosted (NIC GitLab / GitHub) and who owns it?
@@ -34,6 +35,7 @@ Human review, `git commit`, `git tag v0.1.0`, and `git push` to release MVP-A (`
 ## Session log (newest first)
 | Date | Who/tool | What was done | Unfinished / notes |
 |---|---|---|---|
+| 2026-12-26 | Antigravity | Completed Phase P7 (Form Studio): pure `@formflow/form-schema-builder` with `ui:order` preservation & compiler round-trip tests (2/2), `005_form_drafts` forced-RLS migration, `FormStudioController`/`Service` (`409` on duplicate code, `404` cross-tenant, audit logging), `studio-drafts.int.spec.ts`, and `FormStudioPage.tsx` (`@dnd-kit` + keyboard Move Up/Down + two-way CodeMirror sync + workflow presets); clean-checkout `packages/* build`, `lint`, `typecheck`, `test` (24/24), `build` passing | Verifying `pnpm test:int` |
 | 2026-12-26 | Antigravity | Completed Phase P6: added `.nvmrc`, updated `.github/workflows/ci.yml` with `test:int` + Playwright E2E, wrote `README.md` & `CHANGELOG.md`, upgraded `vite` to `6.4.6` (0 critical `pnpm audit` issues), added `backup-restore.int.spec.ts` (`pg_dump`/`psql` inside Postgres 16 containers), and verified `lint`, `typecheck`, `test` (22/22), `build`, `test:int` (6 suites, 17/17), and `test:e2e` (1/1) | `git commit`, `git tag v0.1.0`, and `git push` left for human |
 | 2026-12-26 | Antigravity | Completed Phase P5: pure `@formflow/workflow-verifier` (3/3) & `@formflow/workflow-engine` (2/2), `004_workflow_actions` migration, workflow publish gate (`E_NO_ASSIGNEE_LEVEL_k`), `WorkflowController` (`/tasks/inbox`, `/submissions/:id/actions`), `AuditController` (`/audit/verify`, `/audit/chain-head`), Officer Inbox & Applicant Resubmit UI (clearing `x-mask` fields), `workflow.int.spec.ts` + `audit.tamper.int.spec.ts` (16/16 integration tests passing), and Playwright E2E + `axe-core` WCAG 2.1 AA (`1 passed`) | Ready for P6 release checklist |
 | 2026-12-26 | Antigravity | Completed Phase P4: wired `AppModule` + CORS + `seed.ts`, built `apps/web` (Tailwind v3 CSS tokens, `i18next` `en.json`, in-memory JWT + single-flight refresh, `AppShell`, `StateView`, `LoginPage`, `SchemaHubPage` with CodeMirror 6 + stale-preview guard + Radix Tabs/Dialogs + authenticated OpenAPI modal, `FormsCataloguePage`, `DynamicFormPage` with `customizeValidator` + label mapping, `SubmissionsPage`), added `rjsf-validator.spec.ts`, and verified `lint`, `typecheck`, `test`, and Vite/API `build` | Ready for P5 workflow & audit verification |
