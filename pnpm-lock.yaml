@@ -162,7 +162,20 @@ importers:
         version: 6.2.2(@types/node@22.13.10)(jiti@1.21.7)(terser@5.51.4)(tsx@4.19.3)(yaml@2.9.1)
 
   packages/form-package-spec:
+    dependencies:
+      zod:
+        specifier: 3.24.2
+        version: 3.24.2
     devDependencies:
+      '@types/jest':
+        specifier: 29.5.14
+        version: 29.5.14
+      jest:
+        specifier: 29.7.0
+        version: 29.7.0(@types/node@22.13.10)
+      ts-jest:
+        specifier: 29.2.6
+        version: 29.2.6(@babel/core@7.29.21)(@jest/transform@29.7.0)(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.21))(jest@29.7.0(@types/node@22.13.10))(typescript@5.8.2)
       typescript:
         specifier: 5.8.2
         version: 5.8.2
@@ -172,7 +185,25 @@ importers:
       '@formflow/form-package-spec':
         specifier: workspace:*
         version: link:../form-package-spec
+      ajv:
+        specifier: 8.17.1
+        version: 8.17.1
+      ajv-formats:
+        specifier: 3.0.1
+        version: 3.0.1(ajv@8.17.1)
+      yaml:
+        specifier: 2.7.0
+        version: 2.7.0
     devDependencies:
+      '@types/jest':
+        specifier: 29.5.14
+        version: 29.5.14
+      jest:
+        specifier: 29.7.0
+        version: 29.7.0(@types/node@22.13.10)
+      ts-jest:
+        specifier: 29.2.6
+        version: 29.2.6(@babel/core@7.29.21)(@jest/transform@29.7.0)(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.21))(jest@29.7.0(@types/node@22.13.10))(typescript@5.8.2)
       typescript:
         specifier: 5.8.2
         version: 5.8.2
@@ -4108,6 +4139,11 @@ packages:
   yallist@3.1.1:
     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
 
+  yaml@2.7.0:
+    resolution: {integrity: sha512-+hSoy/QHluxmC9kCIJyL/uyFmLmc+e5CFR5Wa+bpIhIj85LVb9ZH2nVnqrHoSvKogwODv0ClqZkmiSSaIH5LTA==}
+    engines: {node: '>= 14'}
+    hasBin: true
+
   yaml@2.9.1:
     resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
     engines: {node: '>= 14.6'}
@@ -6110,7 +6146,7 @@ snapshots:
 
   docker-compose@0.24.8:
     dependencies:
-      yaml: 2.9.1
+      yaml: 2.7.0
 
   docker-modem@5.0.7:
     dependencies:
@@ -7516,7 +7552,7 @@ snapshots:
   postcss-load-config@4.0.2(postcss@8.5.35):
     dependencies:
       lilconfig: 3.1.5
-      yaml: 2.9.1
+      yaml: 2.7.0
     optionalDependencies:
       postcss: 8.5.35
 
@@ -8442,7 +8478,10 @@ snapshots:
 
   yallist@3.1.1: {}
 
-  yaml@2.9.1: {}
+  yaml@2.7.0: {}
+
+  yaml@2.9.1:
+    optional: true
 
   yargs-parser@21.1.1: {}
 

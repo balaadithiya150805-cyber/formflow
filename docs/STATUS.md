@@ -5,13 +5,13 @@ continue from this file alone._
 
 **Last updated:** 2026-12-26 by Antigravity
 **Current release:** MVP-A (Schema Hub platform core)
-**Current phase:** P0 done — ready for P1 (Form Package spec + compiler core)
+**Current phase:** P1 done — ready for P2 (Apply, registry, dry run, approval gate)
 
 ## Phase checklist
 | Phase | Scope | Exit criterion | Status |
 |---|---|---|---|
 | P0 | Skeleton: monorepo, Docker Compose (Postgres), CI, core tables, tenant context, RLS, three DB roles, auth | Cross-tenant test suite passes | done |
-| P1 | Form Package spec + compiler core | Golden-file tests: package in, exact SQL plan or errors out | not started |
+| P1 | Form Package spec + compiler core | Golden-file tests: package in, exact SQL plan or errors out | done |
 | P2 | Apply, registry, dry run, approval gate | Upload creates real tables with forced RLS | not started |
 | P3 | Generic runtime | A newly published form accepts submissions with no redeploy | not started |
 | P4 | Schema Hub UI | Developer path works end to end in the browser | not started |
@@ -19,7 +19,7 @@ continue from this file alone._
 | P6 | Hardening, docs, v0.1 tag | Release checklist in docs/GOVERNANCE.md done | not started |
 
 ## Next action
-Begin **Phase P1**: implement `packages/form-package-spec` and pure `packages/schema-compiler` (golden-file fixtures first).
+Begin **Phase P2**: implement `apps/api` compiler apply service, form registry migrations, dry-run rollback, and `tenant_admin` approval gate.
 
 ## Blockers and open questions for the NIC mentor
 1. Where will the code be hosted (NIC GitLab / GitHub) and who owns it?
@@ -34,5 +34,6 @@ Begin **Phase P1**: implement `packages/form-package-spec` and pure `packages/sc
 ## Session log (newest first)
 | Date | Who/tool | What was done | Unfinished / notes |
 |---|---|---|---|
+| 2026-12-26 | Antigravity | Completed Phase P1: pure `@formflow/form-package-spec` (3/3 tests) and `@formflow/schema-compiler` (9/9 tests) with zero I/O, strict identifier & `x-relation` allowlists, child-table RLS DDL, safe/breaking diffing, and fault-injection suite; `lint`, `typecheck`, `test`, `build` green | Ready for P2 apply + registry |
 | 2026-12-26 | Antigravity | Verified `pnpm test:int` (5/5 passed in `rls.int.spec.ts` against Testcontainers `postgres:16-alpine`); P0 exit criterion met | Audit-log `UPDATE`/`DELETE` test will be added in P5 (`audit.tamper.spec`) |
 | TODO | | Repository kit installed | |

@@ -1,0 +1,99 @@
+import type { PackageError } from '@formflow/form-package-spec';
+import { diffFormIR } from './diff.js';
+import { validateFormCode } from './identifiers.js';
+import { buildFormIR, type FormIR } from './ir.js';
+import { checkPayloadLimits, parseYamlPackage } from './parser.js';
+import { buildPublishPlan, type PublishPlan } from './planner.js';
+import { checkSupportedSubset } from './subset.js';
+import { validatePackageStructure } from './validator.js';
+
+export type CompileResult =
+  | { ok: true; plan: PublishPlan }
+  | { ok: false; errors: PackageError[] };
+
+/**
+ * Pure 8-step schema compilation pipeline (zero I/O).
+ * Validates limits, draft-07 schema, supported subset, identifiers, diff, and
+ * emits a deterministic dry-run PublishPlan or structured JSON-Pointer errors.
+ */
+export function compileFormPackage(
+  rawInput: unknown,
+  previousIR?: FormIR,
+): CompileResult {
+  const limitErrors = checkPayloadLimits(rawInput);
+  if (limitErrors.length > 0) {
+    return { ok: false, errors: limitErrors };
+  }
+
+  let normalizedInput: unknown = rawInput;
+  if (typeof rawInput === 'string') {
+    const trimmed = rawInput.trimStart();
+    if (trimmed.startsWith('{')) {
+      try {
+        normalizedInput = JSON.parse(rawInput);
+      } catch (err) {
+        return {
+          ok: false,
+          errors: [
+            {
+              code: 'E_JSON_PARSE',
+              path: '/',
+              message: err instanceof Error ? err.message : 'Invalid JSON',
+            },
+          ],
+        };
+      }
+    } else {
+      const yamlRes = parseYamlPackage(rawInput);
+      if (!yamlRes.ok) return yamlRes;
+      normalizedInput = yamlRes.value;
+    }
+  }
+
+  const postParseLimits = checkPayloadLimits(normalizedInput);
+  if (postParseLimits.length > 0) {
+    return { ok: false, errors: postParseLimits };
+  }
+
+  const validated = validatePackageStructure(normalizedInput);
+  if (!validated.ok) {
+    return validated;
+  }
+
+  const errors: PackageError[] = [];
+  const formCodeErr = validateFormCode(validated.pkg.manifest.code);
+  if (formCodeErr) errors.push(formCodeErr);
+
+  errors.push(...checkSupportedSubset(validated.pkg.formSchema));
+
+  if (validated.pkg.workflow) {
+    const levels = validated.pkg.workflow.levels;
+    for (let i = 0; i < levels.length; i++) {
+      const lvl = levels[i]!;
+      if (lvl.level !== i + 1) {
+        errors.push({
+          code: 'E_WORKFLOW_LEVEL_SEQUENCE',
+          path: `/workflow/levels/${i}/level`,
+          message: `Expected sequential level ${i + 1}, got ${lvl.level}`,
+        });
+      }
+    }
+  }
+
+  if (errors.length > 0) {
+    return { ok: false, errors };
+  }
+
+  // Build candidate IR at previous generation first to classify diff
+  const prevGen = previousIR?.generation ?? 1;
+  const candidateIR = buildFormIR(validated.pkg, prevGen);
+  const diff = diffFormIR(previousIR, candidateIR);
+
+  const finalGeneration =
+    diff.classification === 'breaking' && previousIR ? previousIR.generation + 1 : prevGen;
+  const finalIR =
+    finalGeneration === prevGen ? candidateIR : buildFormIR(validated.pkg, finalGeneration);
+
+  const plan = buildPublishPlan(finalIR, diff, previousIR);
+  return { ok: true, plan };
+}
