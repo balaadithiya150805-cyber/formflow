@@ -1,0 +1,27 @@
+# Decision log (ADR-lite)
+
+Format: ID | decision | reason | revisit when. Add new rows at the bottom; never rewrite
+history, mark superseded decisions instead.
+
+| ID | Decision | Reason | Revisit when |
+|---|---|---|---|
+| D-001 | PostgreSQL is the only stateful service in MVP-A | Fewer parts to install, patch, audit; load is low; Postgres covers jobs, events, sessions | Measured need (see platform-interfaces) |
+| D-002 | Kysely + pg for all data access; no Prisma | Generated tables must be created and queried at runtime; one data layer means one place to get tenant context right | If team needs ORM features and accepts two clients |
+| D-003 | JSON is the canonical package format; YAML accepted then normalised and discarded | Ajv/RJSF ecosystem, native JSONB, strict parsing | Never expected |
+| D-004 | Returned submissions re-enter the SAME level | One rule, simpler tests, avoids re-approval of earlier levels | If NIC requires restart from level 1 |
+| D-005 | Global identities + per-tenant memberships | Login before tenant context; one person, many departments | |
+| D-006 | Generated tables named by generation; additive changes ALTER, breaking changes new generation; submissions keep immutable revisions | Safe evolution without losing history | Table growth becomes a problem |
+| D-007 | Three DB roles (owner, ddl, app) with FORCE RLS on all tenant tables | Table owners bypass RLS otherwise; DDL power isolated | |
+| D-008 | JSON Schema draft-07 | RJSF compatibility; verify RJSF version in P0 | RJSF supports a newer draft by default |
+| D-009 | Argon2id behind a PasswordHasher interface | OWASP recommendation; FIPS fallback possible | NIC mandates FIPS-validated crypto |
+| D-010 | Deferred list in SCOPE.md stays deferred | Mentor guidance: basics first | Mentor re-prioritises |
+| D-011 | Audit log is hash-chained per tenant; claims limited to "tamper-evident"; anchoring is roadmap | A DBA can rewrite a whole chain | NIC provides an anchor |
+| D-012 | Use product names Schema Hub / Form Studio; no sector numbers | Numbering flipped during planning; names are unambiguous | |
+| D-013 | Raw Aadhaar is never collected or stored | Legal restrictions; minimisation | Mentor confirms an authorised method |
+| D-014 | Job queue arrives in MVP-B as pg-boss or graphile-worker on Postgres; no Redis | Escalation needs timers only | Measured queue bottleneck |
+| D-015 | Skills in `.claude/skills`, rules in AGENTS.md imported by CLAUDE.md | One source of truth for any coding agent | Tooling changes |
+
+## Dependency register
+| Package@version | Licence | Why needed | Alternative considered |
+|---|---|---|---|
+| TODO | | | |
