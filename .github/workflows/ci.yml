@@ -19,6 +19,7 @@ jobs:
           node-version-file: '.nvmrc'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "./packages/*" build
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -32,7 +33,6 @@ jobs:
             -e POSTGRES_PASSWORD=postgres \
             -e POSTGRES_DB=formflow \
             --name ff-ci-pg postgres:16-alpine
-          trap "docker rm -f ff-ci-pg || true" EXIT
           for i in $(seq 1 30); do
             docker exec ff-ci-pg pg_isready -U postgres && break
             sleep 1
@@ -40,6 +40,7 @@ jobs:
           export DATABASE_ADMIN_URL="postgres://postgres:postgres@127.0.0.1:5433/formflow"
           export DB_APP_URL="postgres://formflow_app:dev_app_pw@127.0.0.1:5433/formflow"
           export DB_DDL_URL="postgres://formflow_ddl:dev_ddl_pw@127.0.0.1:5433/formflow"
+          export WEB_ORIGIN="http://localhost:5173"
           pnpm db:migrate
           pnpm seed
           node apps/api/dist/main.js &

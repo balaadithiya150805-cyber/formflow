@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "scripts": {
     "lint": "pnpm -r --if-present lint",
-    "typecheck": "pnpm -r --if-present typecheck",
+    "typecheck": "pnpm --filter \"./packages/*\" build && pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "test:int": "pnpm --filter @formflow/api test:int",
     "test:e2e": "pnpm --filter @formflow/web test:e2e",
