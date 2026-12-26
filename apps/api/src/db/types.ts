@@ -182,6 +182,21 @@ export interface SubmissionRevisionsTable {
   created_at: Generated<Timestamp>;
 }
 
+export type WorkflowActionType = 'APPROVE' | 'REJECT' | 'RETURN' | 'RESUBMIT';
+
+export interface WorkflowActionsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  submission_id: string;
+  level: number;
+  action: WorkflowActionType;
+  actor_id: string;
+  remarks: string | null;
+  from_status: string;
+  to_status: string;
+  created_at: Generated<Timestamp>;
+}
+
 export interface Database {
   tenants: TenantsTable;
   identities: IdentitiesTable;
@@ -199,4 +214,5 @@ export interface Database {
   route_registry: RouteRegistryTable;
   submissions: SubmissionsTable;
   submission_revisions: SubmissionRevisionsTable;
+  workflow_actions: WorkflowActionsTable;
 }

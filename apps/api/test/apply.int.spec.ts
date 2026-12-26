@@ -81,9 +81,17 @@ describe('Phase P2: Schema Hub Preview, Transactional Publish & Registry (RQ-07,
     adminUserA = uA.rows[0]!.id;
     adminUserB = uB.rows[0]!.id;
 
+    const desigA = await adminPool.query<{ id: string }>(
+      `INSERT INTO designations (tenant_id, code, name) VALUES ($1, 'reviewer', 'Reviewer') RETURNING id`,
+      [tenantA],
+    );
     await adminPool.query(
-      `INSERT INTO designations (tenant_id, code, name) VALUES ($1, 'reviewer', 'Reviewer'), ($2, 'reviewer', 'Reviewer')`,
-      [tenantA, tenantB],
+      `INSERT INTO designations (tenant_id, code, name) VALUES ($1, 'reviewer', 'Reviewer')`,
+      [tenantB],
+    );
+    await adminPool.query(
+      `INSERT INTO memberships (tenant_id, identity_id, role, designation_id) VALUES ($1, $2, 'officer', $3)`,
+      [tenantA, adminUserA, desigA.rows[0]!.id],
     );
 
     const { privateKey, publicKey } = generateKeyPairSync('rsa', {

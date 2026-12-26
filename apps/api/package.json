@@ -8,6 +8,7 @@
     "lint": "eslint src test",
     "start:dev": "nest start --watch",
     "db:migrate": "tsx src/db/migrate.ts",
+    "db:seed": "tsx src/db/seed.ts",
     "test": "jest --config jest.config.cjs",
     "test:int": "jest --config jest.int.config.cjs"
   },
@@ -16,6 +17,7 @@
     "@formflow/schema-compiler": "workspace:*",
     "@formflow/shared": "workspace:*",
     "@formflow/workflow-engine": "workspace:*",
+    "@formflow/workflow-verifier": "workspace:*",
     "@nestjs/common": "11.0.11",
     "@nestjs/core": "11.0.11",
     "@nestjs/platform-express": "11.0.11",

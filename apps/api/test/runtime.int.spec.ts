@@ -88,8 +88,8 @@ describe('Phase P3: Generic Runtime, Concurrency, Masking & Resubmit (RQ-09, RQ-
     deptA = dA.rows[0]!.id;
     deptB = dB.rows[0]!.id;
 
-    await adminPool.query(
-      `INSERT INTO designations (tenant_id, code, name) VALUES ($1, 'reviewer', 'Reviewer')`,
+    const desigRes = await adminPool.query<{ id: string }>(
+      `INSERT INTO designations (tenant_id, code, name) VALUES ($1, 'reviewer', 'Reviewer') RETURNING id`,
       [tenantA],
     );
 
@@ -109,6 +109,12 @@ describe('Phase P3: Generic Runtime, Concurrency, Masking & Resubmit (RQ-09, RQ-
     userAppA1 = u2.rows[0]!.id;
     userAppA2 = u3.rows[0]!.id;
     userAdminB = u4.rows[0]!.id;
+
+    await adminPool.query(
+      `INSERT INTO memberships (tenant_id, identity_id, role, department_id, designation_id)
+       VALUES ($1, $2, 'officer', $3, $4)`,
+      [tenantA, userAdminA, deptA, desigRes.rows[0]!.id],
+    );
 
     const { privateKey, publicKey } = generateKeyPairSync('rsa', {
       modulusLength: 2048,

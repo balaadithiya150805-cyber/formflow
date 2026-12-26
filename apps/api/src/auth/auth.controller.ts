@@ -15,6 +15,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
+import { withTenantContext } from '../db/tenant-context';
 import type { Database } from '../db/types';
 import type { PasswordHasher } from '../platform/ports';
 import { AuthGuard, type AuthenticatedRequest } from './auth.guard';
@@ -80,20 +81,29 @@ export class AuthController {
       });
     }
 
-    const membership = await this.db
-      .selectFrom('memberships')
-      .innerJoin('tenants', 'tenants.id', 'memberships.tenant_id')
-      .select([
-        'memberships.id as membership_id',
-        'memberships.tenant_id as tenant_id',
-        'memberships.role as role',
-        'tenants.code as tenant_code',
-      ])
-      .where('memberships.identity_id', '=', identity.id)
-      .where('memberships.status', '=', 'active')
-      .where('tenants.code', '=', tenantCode)
-      .where('tenants.status', '=', 'active')
+    const tenant = await this.db
+      .selectFrom('tenants')
+      .select(['id', 'code', 'status'])
+      .where('code', '=', tenantCode)
+      .where('status', '=', 'active')
       .executeTakeFirst();
+
+    if (!tenant) {
+      throw new UnauthorizedException({
+        code: 'E_INVALID_CREDENTIALS',
+        message: 'Invalid email or password',
+      });
+    }
+
+    const membership = await withTenantContext(this.db, tenant.id, (trx) =>
+      trx
+        .selectFrom('memberships')
+        .select(['id as membership_id', 'tenant_id', 'role'])
+        .where('identity_id', '=', identity.id)
+        .where('tenant_id', '=', tenant.id)
+        .where('status', '=', 'active')
+        .executeTakeFirst(),
+    );
 
     if (!membership) {
       throw new UnauthorizedException({
@@ -109,10 +119,12 @@ export class AuthController {
       membershipId: membership.membership_id,
     });
 
+    const isSecureCookie =
+      process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production';
     const refresh = await this.refreshService.issue(identity.id, membership.tenant_id);
     res.cookie(REFRESH_COOKIE, `${membership.tenant_id}.${refresh.rawToken}`, {
       httpOnly: true,
-      secure: process.env.COOKIE_SECURE === 'true',
+      secure: isSecureCookie,
       sameSite: 'strict',
       expires: refresh.expiresAt,
       path: '/api/v1/auth',
@@ -125,7 +137,7 @@ export class AuthController {
         email: identity.email,
         displayName: identity.display_name,
         tenantId: membership.tenant_id,
-        tenantCode: membership.tenant_code,
+        tenantCode: tenant.code,
         role: membership.role,
       },
     };
@@ -159,13 +171,15 @@ export class AuthController {
       });
     }
 
-    const membership = await this.db
-      .selectFrom('memberships')
-      .select(['id', 'role', 'tenant_id'])
-      .where('identity_id', '=', rotated.identityId)
-      .where('tenant_id', '=', rotated.tenantId)
-      .where('status', '=', 'active')
-      .executeTakeFirst();
+    const membership = await withTenantContext(this.db, rotated.tenantId, (trx) =>
+      trx
+        .selectFrom('memberships')
+        .select(['id', 'role', 'tenant_id'])
+        .where('identity_id', '=', rotated.identityId)
+        .where('tenant_id', '=', rotated.tenantId)
+        .where('status', '=', 'active')
+        .executeTakeFirst(),
+    );
 
     if (!membership) {
       throw new UnauthorizedException({
@@ -181,9 +195,11 @@ export class AuthController {
       membershipId: membership.id,
     });
 
+    const isSecureCookie =
+      process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production';
     res.cookie(REFRESH_COOKIE, `${membership.tenant_id}.${rotated.rawToken}`, {
       httpOnly: true,
-      secure: process.env.COOKIE_SECURE === 'true',
+      secure: isSecureCookie,
       sameSite: 'strict',
       expires: rotated.expiresAt,
       path: '/api/v1/auth',

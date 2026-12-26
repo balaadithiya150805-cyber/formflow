@@ -5,8 +5,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { REGISTERED_X_KEYWORDS } from '@formflow/form-package-spec';
+import { REGISTERED_X_KEYWORDS, type WorkflowDefinition } from '@formflow/form-package-spec';
 import { quoteIdent, type FormIR } from '@formflow/schema-compiler';
+import { transitionSubmission, type WorkflowStatus } from '@formflow/workflow-engine';
 import Ajv, { type ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
 import { sql, type Kysely, type Transaction } from 'kysely';
@@ -393,15 +394,19 @@ export class RuntimeFormsService {
         id: string;
         form_definition_id: string;
         form_version_id: string;
+        workflow_version_id: string | null;
         applicant_id: string;
-        status: string;
+        department_id: string | null;
+        status: WorkflowStatus;
+        current_level: number | null;
         return_level: number | null;
         current_revision_no: number;
         reference_no: string;
         code: string;
       }>`
-        SELECT s.id, s.form_definition_id, s.form_version_id, s.applicant_id,
-               s.status, s.return_level, s.current_revision_no, s.reference_no, fd.code
+        SELECT s.id, s.form_definition_id, s.form_version_id, s.workflow_version_id,
+               s.applicant_id, s.department_id, s.status, s.current_level,
+               s.return_level, s.current_revision_no, s.reference_no, fd.code
         FROM submissions s
         JOIN form_definitions fd ON fd.id = s.form_definition_id
         WHERE s.id = ${submissionId}::uuid
@@ -422,6 +427,38 @@ export class RuntimeFormsService {
         });
       }
 
+      let resumeLevel = sub.return_level ?? 1;
+      if (sub.workflow_version_id) {
+        const wv = await trx
+          .selectFrom('workflow_versions')
+          .select(['definition_json'])
+          .where('id', '=', sub.workflow_version_id)
+          .where('tenant_id', '=', tenantId)
+          .executeTakeFirstOrThrow();
+
+        const wfRes = transitionSubmission(
+          wv.definition_json as unknown as WorkflowDefinition,
+          {
+            status: sub.status,
+            currentLevel: sub.current_level,
+            returnLevel: sub.return_level,
+            applicantId: sub.applicant_id,
+            departmentId: sub.department_id,
+          },
+          {
+            id: actor.sub,
+            role: actor.role,
+            designationCodes: [],
+            departmentId: null,
+          },
+          { type: 'RESUBMIT' },
+        );
+        if (!wfRes.ok) {
+          throw new ConflictException({ code: wfRes.code, message: wfRes.message });
+        }
+        resumeLevel = wfRes.nextState.currentLevel ?? resumeLevel;
+      }
+
       // Re-validate strictly against the submission's originally bound form_version_id
       const ver = await trx
         .selectFrom('form_versions')
@@ -435,7 +472,6 @@ export class RuntimeFormsService {
       await this.verifyRelationsInTx(trx, ir, payload);
 
       const nextRev = sub.current_revision_no + 1;
-      const resumeLevel = sub.return_level ?? 1;
 
       await trx
         .insertInto('submission_revisions')
@@ -461,6 +497,20 @@ export class RuntimeFormsService {
         })
         .where('id', '=', sub.id)
         .where('tenant_id', '=', tenantId)
+        .execute();
+
+      await trx
+        .insertInto('workflow_actions')
+        .values({
+          tenant_id: tenantId,
+          submission_id: sub.id,
+          level: resumeLevel,
+          action: 'RESUBMIT',
+          actor_id: actor.sub,
+          remarks: null,
+          from_status: sub.status,
+          to_status: 'IN_REVIEW',
+        })
         .execute();
 
       // Sync typed parent row + replace child rows in original physical table
@@ -571,6 +621,7 @@ export class RuntimeFormsService {
     return withTenantContext(this.appDb, actor.tenantId, async (trx) => {
       const row = await trx
         .selectFrom('submissions as s')
+        .innerJoin('form_definitions as fd', 'fd.id', 's.form_definition_id')
         .innerJoin('form_versions as fv', 'fv.id', 's.form_version_id')
         .select([
           's.id',
@@ -584,6 +635,10 @@ export class RuntimeFormsService {
           's.current_revision_no',
           's.payload_jsonb',
           's.created_at',
+          'fd.code as form_code',
+          'fd.name as form_name',
+          'fv.form_schema',
+          'fv.ui_schema',
           'fv.ir_json',
         ])
         .where('s.id', '=', submissionId)
@@ -595,9 +650,30 @@ export class RuntimeFormsService {
         return null;
       }
 
+      const actions = await trx
+        .selectFrom('workflow_actions as wa')
+        .leftJoin('identities as i', 'i.id', 'wa.actor_id')
+        .select([
+          'wa.id',
+          'wa.level',
+          'wa.action',
+          'wa.remarks',
+          'wa.from_status',
+          'wa.to_status',
+          'wa.created_at',
+          'i.display_name as actor_name',
+        ])
+        .where('wa.tenant_id', '=', actor.tenantId)
+        .where('wa.submission_id', '=', row.id)
+        .orderBy('wa.created_at', 'asc')
+        .execute();
+
+      const ir = row.ir_json as unknown as FormIR;
       return {
         id: row.id,
         referenceNo: row.reference_no,
+        formCode: row.form_code,
+        formName: row.form_name,
         formDefinitionId: row.form_definition_id,
         formVersionId: row.form_version_id,
         applicantId: row.applicant_id,
@@ -605,7 +681,21 @@ export class RuntimeFormsService {
         currentLevel: row.current_level,
         returnLevel: row.return_level,
         revisionNo: row.current_revision_no,
-        payload: maskPayload(row.payload_jsonb, row.ir_json as unknown as FormIR),
+        payload: maskPayload(row.payload_jsonb, ir),
+        formSchema: row.form_schema,
+        uiSchema: row.ui_schema,
+        labels: ir.labels,
+        maskedFields: ir.fields.filter((f) => Boolean(f.mask)).map((f) => f.key),
+        actions: actions.map((a) => ({
+          id: a.id,
+          level: a.level,
+          action: a.action,
+          remarks: a.remarks,
+          fromStatus: a.from_status,
+          toStatus: a.to_status,
+          actorName: a.actor_name ?? 'User',
+          createdAt: a.created_at,
+        })),
         createdAt: row.created_at,
       };
     });

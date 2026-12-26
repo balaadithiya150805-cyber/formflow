@@ -173,12 +173,15 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     `).execute(db);
   }
 
-  // Tenants table RLS: visible only when current_tenant_id matches id
+  // Tenants table RLS: allow directory lookup on SELECT, restrict mutations to current tenant
   await sql`ALTER TABLE tenants ENABLE ROW LEVEL SECURITY`.execute(db);
   await sql`ALTER TABLE tenants FORCE ROW LEVEL SECURITY`.execute(db);
   await sql`DROP POLICY IF EXISTS tenant_self ON tenants`.execute(db);
+  await sql`DROP POLICY IF EXISTS tenant_select ON tenants`.execute(db);
+  await sql`CREATE POLICY tenant_select ON tenants FOR SELECT USING (true)`.execute(db);
   await sql`
     CREATE POLICY tenant_self ON tenants
+      FOR ALL
       USING (id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid)
       WITH CHECK (id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid)
   `.execute(db);

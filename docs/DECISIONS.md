@@ -35,3 +35,8 @@ history, mark superseded decisions instead.
 | `@testcontainers/postgresql@10.22.0`, `jest@29.7.0`, `supertest@7.0.0` | MIT | Unit and real-Postgres integration testing | Mocking Postgres (rejected: cannot verify RLS) |
 | `ajv@8.17.1`, `ajv-formats@3.0.1` | MIT | Strict JSON Schema draft-07 validation in pure `schema-compiler` and `api` generic runtime | Custom validator |
 | `yaml@2.7.0` | ISC | Safe core-schema YAML-to-JSON normalization for Form Packages | `js-yaml` |
+| `react-router-dom@7.4.0`, `@tanstack/react-query@5.69.0` | MIT | Client routing and server-state caching in `apps/web` | Custom router/fetch hooks |
+| `@radix-ui/react-dialog@1.1.6`, `@radix-ui/react-tabs@1.1.3` | MIT | Accessible dialog and tab primitives | Custom ARIA overlays |
+| `@uiw/react-codemirror@4.23.10`, `@codemirror/lang-json@6.0.1`, `@codemirror/lang-yaml@6.1.1` | MIT | JSON/YAML Form Package editor in Schema Hub | Plain `<textarea>` |
+| `autoprefixer@10.4.21`, `postcss@8.5.3` | MIT | Tailwind CSS v3 PostCSS pipeline | CSS modules |
+| `@playwright/test@1.51.1`, `@axe-core/playwright@4.10.1` | Apache-2.0 / MPL-2.0 | End-to-end browser verification and WCAG 2.1 AA accessibility checks | Manual testing |

@@ -16,11 +16,11 @@ and passes. A requirement without a test is not "done".
 | RQ-09 | Published form accepts submissions with no redeploy | MVP-A / P3 | runtime.int.spec | passing (`runtime.int.spec.ts`) |
 | RQ-10 | Reference numbers are unique under concurrency | MVP-A / P3 | refnum.concurrency.spec | passing (`runtime.int.spec.ts`) |
 | RQ-11 | Resubmission creates an immutable new revision | MVP-A / P3 | revision.spec | passing (`runtime.int.spec.ts`) |
-| RQ-12 | Sequential 1..N approval with approve, reject, return | MVP-A / P5 | workflow scenario matrix | open |
-| RQ-13 | Return re-enters the same level | MVP-A / P5 | workflow.return.spec | open |
-| RQ-14 | Submitter cannot approve own submission | MVP-A / P5 | workflow.sod.spec | open |
-| RQ-15 | Officer sees only current-level tasks for own designation and department | MVP-A / P5 | inbox.spec | open |
-| RQ-16 | Audit chain detects tampering | MVP-A / P5 | audit.tamper.spec | open |
-| RQ-17 | UI meets WCAG 2.1 AA on main screens (axe) | MVP-A / P6 | e2e a11y | open |
+| RQ-12 | Sequential 1..N approval with approve, reject, return | MVP-A / P5 | workflow scenario matrix | passing (`engine.spec.ts`, `workflow.int.spec.ts`) |
+| RQ-13 | Return re-enters the same level | MVP-A / P5 | workflow.return.spec | passing (`workflow.int.spec.ts`, `mvp-a.spec.ts`) |
+| RQ-14 | Submitter cannot approve own submission | MVP-A / P5 | workflow.sod.spec | passing (`workflow.int.spec.ts`) |
+| RQ-15 | Officer sees only current-level tasks for own designation and department | MVP-A / P5 | inbox.spec | passing (`workflow.int.spec.ts`) |
+| RQ-16 | Audit chain detects tampering | MVP-A / P5 | audit.tamper.spec | passing (`audit.tamper.int.spec.ts`) |
+| RQ-17 | UI meets WCAG 2.1 AA on main screens (axe) | MVP-A / P6 | e2e a11y | passing (`mvp-a.spec.ts` via `@axe-core/playwright`) |
 | RQ-18 | Parallel, conditional, delegation, escalation | MVP-B | TODO | deferred |
 | RQ-19 | Studio, labels, connectors | MVP-C | TODO | deferred |

@@ -10,5 +10,6 @@ module.exports = {
     '^@formflow/form-package-spec$': '<rootDir>/../../packages/form-package-spec/src/index.ts',
     '^@formflow/schema-compiler$': '<rootDir>/../../packages/schema-compiler/src/index.ts',
     '^@formflow/workflow-engine$': '<rootDir>/../../packages/workflow-engine/src/index.ts',
+    '^@formflow/workflow-verifier$': '<rootDir>/../../packages/workflow-verifier/src/index.ts',
   },
 };

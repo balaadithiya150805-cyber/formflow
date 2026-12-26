@@ -1,5 +1,22 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { Controller, Get, Module } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Kysely, PostgresDialect } from 'kysely';
+import { Pool } from 'pg';
+import { AuditController } from './audit/audit.controller';
+import { AuditService } from './audit/audit.service';
+import { AuthController, AUTH_TOKENS } from './auth/auth.controller';
+import { AuthGuard } from './auth/auth.guard';
+import { JwtTokenService } from './auth/jwt-token.service';
+import { RefreshTokenService } from './auth/refresh-token.service';
+import type { Database } from './db/types';
+import { Argon2PasswordHasher } from './platform/argon2-password-hasher';
+import { RuntimeFormsController } from './runtime-forms/runtime-forms.controller';
+import { RuntimeFormsService } from './runtime-forms/runtime-forms.service';
+import { SchemaHubController } from './schema-hub/schema-hub.controller';
+import { SCHEMA_HUB_TOKENS, SchemaHubService } from './schema-hub/schema-hub.service';
+import { WorkflowController } from './workflow/workflow.controller';
+import { WorkflowService } from './workflow/workflow.service';
 
 @ApiTags('health')
 @Controller('health')
@@ -10,7 +27,83 @@ export class HealthController {
   }
 }
 
+function getJwtConfig() {
+  if (process.env.JWT_PRIVATE_KEY_PEM && process.env.JWT_PUBLIC_KEY_PEM) {
+    return {
+      privateKeyPem: process.env.JWT_PRIVATE_KEY_PEM.replace(/\\n/g, '\n'),
+      publicKeyPem: process.env.JWT_PUBLIC_KEY_PEM.replace(/\\n/g, '\n'),
+      keyId: process.env.JWT_KEY_ID ?? 'formflow-1',
+      accessTtlSeconds: Number(process.env.JWT_ACCESS_TTL_SECONDS ?? 900),
+    };
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_PRIVATE_KEY_PEM and JWT_PUBLIC_KEY_PEM are required in production');
+  }
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  });
+  return {
+    privateKeyPem: privateKey,
+    publicKeyPem: publicKey,
+    keyId: 'formflow-dev-ephemeral',
+    accessTtlSeconds: 900,
+  };
+}
+
 @Module({
-  controllers: [HealthController],
+  controllers: [
+    HealthController,
+    AuthController,
+    SchemaHubController,
+    RuntimeFormsController,
+    WorkflowController,
+    AuditController,
+  ],
+  providers: [
+    {
+      provide: AUTH_TOKENS.DB,
+      useFactory: () => {
+        const url =
+          process.env.DB_APP_URL ??
+          'postgres://formflow_app:dev_app_pw@127.0.0.1:5433/formflow';
+        return new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: url }) }) });
+      },
+    },
+    {
+      provide: SCHEMA_HUB_TOKENS.DDL_DB,
+      useFactory: () => {
+        const url =
+          process.env.DB_DDL_URL ??
+          'postgres://formflow_ddl:dev_ddl_pw@127.0.0.1:5433/formflow';
+        return new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: url }) }) });
+      },
+    },
+    {
+      provide: AUTH_TOKENS.HASHER,
+      useFactory: () =>
+        new Argon2PasswordHasher({
+          memoryCost: Number(process.env.ARGON2_MEMORY_KIB ?? 19456),
+          timeCost: Number(process.env.ARGON2_TIME_COST ?? 2),
+          parallelism: Number(process.env.ARGON2_PARALLELISM ?? 1),
+        }),
+    },
+    {
+      provide: AUTH_TOKENS.JWT,
+      useFactory: () => new JwtTokenService(getJwtConfig()),
+    },
+    {
+      provide: AUTH_TOKENS.REFRESH,
+      inject: [AUTH_TOKENS.DB],
+      useFactory: (db: Kysely<Database>) =>
+        new RefreshTokenService(db, Number(process.env.REFRESH_TOKEN_TTL_DAYS ?? 7)),
+    },
+    AuthGuard,
+    SchemaHubService,
+    RuntimeFormsService,
+    WorkflowService,
+    AuditService,
+  ],
 })
 export class AppModule {}

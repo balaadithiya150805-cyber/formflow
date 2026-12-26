@@ -1,9 +1,11 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import type { WorkflowDefinition } from '@formflow/form-package-spec';
 import {
   compileFormPackage,
   type FormIR,
   type PublishPlan,
 } from '@formflow/schema-compiler';
+import { verifyWorkflowDefinition } from '@formflow/workflow-verifier';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { appendAuditEventInTx } from '../audit/audit-writer';
 import { withTenantContext } from '../db/tenant-context';
@@ -67,6 +69,42 @@ export class SchemaHubService {
     };
   }
 
+  private async verifyWorkflowGateInTx(
+    trx: Transaction<Database>,
+    tenantId: string,
+    workflow: WorkflowDefinition,
+  ): Promise<void> {
+    const rows = await trx
+      .selectFrom('memberships as m')
+      .innerJoin('identities as i', 'i.id', 'm.identity_id')
+      .innerJoin('designations as d', 'd.id', 'm.designation_id')
+      .select(['d.code as designation_code'])
+      .where('m.tenant_id', '=', tenantId)
+      .where('m.status', '=', 'active')
+      .where('i.status', '=', 'active')
+      .where('m.role', 'in', ['officer', 'tenant_admin'])
+      .execute();
+
+    const countsByCode = new Map<string, number>();
+    for (const r of rows) {
+      countsByCode.set(r.designation_code, (countsByCode.get(r.designation_code) ?? 0) + 1);
+    }
+
+    const activeAssigneesByLevel: Record<number, number> = {};
+    for (const lvl of workflow.levels) {
+      activeAssigneesByLevel[lvl.level] = countsByCode.get(lvl.designationCode) ?? 0;
+    }
+
+    const verified = verifyWorkflowDefinition(workflow, activeAssigneesByLevel);
+    if (!verified.ok) {
+      throw new BadRequestException({
+        code: verified.errors[0]?.code ?? 'E_WORKFLOW_INVALID',
+        message: verified.errors[0]?.message ?? 'Workflow verification failed',
+        details: verified.errors,
+      });
+    }
+  }
+
   /**
    * Dry-run preview: executes ZERO DDL and returns either structured JSON-Pointer
    * compilation errors or the complete deterministic PublishPlan.
@@ -83,9 +121,12 @@ export class SchemaHubService {
       });
     }
 
-    const existing = await withTenantContext(this.appDb, tenantId, (trx) =>
-      this.loadLatestIR(trx, tenantId, initial.plan.ir.formCode),
-    );
+    const existing = await withTenantContext(this.appDb, tenantId, async (trx) => {
+      if (initial.plan.ir.workflow) {
+        await this.verifyWorkflowGateInTx(trx, tenantId, initial.plan.ir.workflow);
+      }
+      return this.loadLatestIR(trx, tenantId, initial.plan.ir.formCode);
+    });
 
     if (!existing) {
       return initial.plan;
@@ -147,23 +188,9 @@ export class SchemaHubService {
       const plan = compiled.plan;
       const nextVersion = existing ? existing.latestVersion + 1 : plan.ir.version;
 
-      // Extensible workflow publish gate: verify referenced designations exist if provided
+      // Workflow publish gate: verify sequential levels and active officer assignee pools
       if (plan.ir.workflow) {
-        const codes = plan.ir.workflow.levels.map((l) => l.designationCode);
-        const found = await trx
-          .selectFrom('designations')
-          .select(['code'])
-          .where('tenant_id', '=', tenantId)
-          .where('code', 'in', codes)
-          .execute();
-        const foundSet = new Set(found.map((d) => d.code));
-        const missing = codes.filter((c) => !foundSet.has(c));
-        if (missing.length > 0) {
-          throw new BadRequestException({
-            code: 'E_DESIGNATION_NOT_FOUND',
-            message: `Unknown designationCode(s): ${missing.join(', ')}`,
-          });
-        }
+        await this.verifyWorkflowGateInTx(trx, tenantId, plan.ir.workflow);
       }
 
       for (const stmt of plan.ddl) {
