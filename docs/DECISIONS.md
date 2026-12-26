@@ -20,6 +20,7 @@ history, mark superseded decisions instead.
 | D-013 | Raw Aadhaar is never collected or stored | Legal restrictions; minimisation | Mentor confirms an authorised method |
 | D-014 | Job queue arrives in MVP-B as pg-boss or graphile-worker on Postgres; no Redis | Escalation needs timers only | Measured queue bottleneck |
 | D-015 | Skills in `.claude/skills`, rules in AGENTS.md imported by CLAUDE.md | One source of truth for any coding agent | Tooling changes |
+| D-016 | `pnpm audit` baseline at `v0.1.0`: upgraded `vite` to `6.4.6` (0 critical advisories); remaining high/moderate advisories (`react-router-dom@7.4.0` SSR/SPA advisories, `minimatch` in `eslint`/`@nestjs/cli` dev tooling) accepted for MVP-A client-only SPA / dev tooling | Avoids breaking major upgrades at release freeze | Next dependency refresh in MVP-B |
 
 ## Dependency register
 | Package@version | Licence | Why needed | Alternative considered |

@@ -9,20 +9,6 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: formflow
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -30,13 +16,39 @@ jobs:
           version: 10.6.5
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: '.nvmrc'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm test:int
-        env:
-          DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/formflow
       - run: pnpm build
+      - run: pnpm test:int
+      - name: Install Playwright Chromium
+        run: pnpm --filter @formflow/web exec playwright install --with-deps chromium
+      - name: Run Playwright E2E & axe-core suite
+        run: |
+          docker run --rm -d -p 5433:5432 \
+            -e POSTGRES_PASSWORD=postgres \
+            -e POSTGRES_DB=formflow \
+            --name ff-ci-pg postgres:16-alpine
+          trap "docker rm -f ff-ci-pg || true" EXIT
+          for i in $(seq 1 30); do
+            docker exec ff-ci-pg pg_isready -U postgres && break
+            sleep 1
+          done
+          export DATABASE_ADMIN_URL="postgres://postgres:postgres@127.0.0.1:5433/formflow"
+          export DB_APP_URL="postgres://formflow_app:dev_app_pw@127.0.0.1:5433/formflow"
+          export DB_DDL_URL="postgres://formflow_ddl:dev_ddl_pw@127.0.0.1:5433/formflow"
+          pnpm db:migrate
+          pnpm seed
+          node apps/api/dist/main.js &
+          API_PID=$!
+          pnpm --filter @formflow/web dev &
+          WEB_PID=$!
+          trap "kill $API_PID $WEB_PID 2>/dev/null || true; docker rm -f ff-ci-pg || true" EXIT
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:3001/api/v1/health && curl -sf http://localhost:5173 && break
+            sleep 1
+          done
+          pnpm test:e2e

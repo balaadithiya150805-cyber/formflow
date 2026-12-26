@@ -4,8 +4,8 @@ _Update at the end of every working session. A new session (human or AI) should 
 continue from this file alone._
 
 **Last updated:** 2026-12-26 by Antigravity
-**Current release:** MVP-A (Schema Hub platform core)
-**Current phase:** P5 done — ready for P6 hardening & v0.1.0 release
+**Current release:** MVP-A (Schema Hub platform core) — `v0.1.0` ready
+**Current phase:** P6 done (MVP-A complete)
 
 ## Phase checklist
 | Phase | Scope | Exit criterion | Status |
@@ -16,10 +16,10 @@ continue from this file alone._
 | P3 | Generic runtime | A newly published form accepts submissions with no redeploy | done |
 | P4 | Schema Hub UI | Developer path works end to end in the browser | done |
 | P5 | Sequential workflow, inbox, timeline, audit chain | 1/2/3-level scenarios pass; chain verifies | done |
-| P6 | Hardening, docs, v0.1 tag | Release checklist in docs/GOVERNANCE.md done | not started |
+| P6 | Hardening, docs, v0.1 tag | Release checklist in docs/GOVERNANCE.md done | done |
 
 ## Next action
-Begin **Phase P6**: run final release checklist (`security-reviewer`, `scope-guard`, `pnpm audit`, DB backup/restore test, `CHANGELOG.md` / `README.md`, and `v0.1.0` tag).
+Human review, `git commit`, `git tag v0.1.0`, and `git push` to release MVP-A (`v0.1.0`), then plan MVP-B.
 
 ## Blockers and open questions for the NIC mentor
 1. Where will the code be hosted (NIC GitLab / GitHub) and who owns it?
@@ -34,6 +34,7 @@ Begin **Phase P6**: run final release checklist (`security-reviewer`, `scope-gua
 ## Session log (newest first)
 | Date | Who/tool | What was done | Unfinished / notes |
 |---|---|---|---|
+| 2026-12-26 | Antigravity | Completed Phase P6: added `.nvmrc`, updated `.github/workflows/ci.yml` with `test:int` + Playwright E2E, wrote `README.md` & `CHANGELOG.md`, upgraded `vite` to `6.4.6` (0 critical `pnpm audit` issues), added `backup-restore.int.spec.ts` (`pg_dump`/`psql` inside Postgres 16 containers), and verified `lint`, `typecheck`, `test` (22/22), `build`, `test:int` (6 suites, 17/17), and `test:e2e` (1/1) | `git commit`, `git tag v0.1.0`, and `git push` left for human |
 | 2026-12-26 | Antigravity | Completed Phase P5: pure `@formflow/workflow-verifier` (3/3) & `@formflow/workflow-engine` (2/2), `004_workflow_actions` migration, workflow publish gate (`E_NO_ASSIGNEE_LEVEL_k`), `WorkflowController` (`/tasks/inbox`, `/submissions/:id/actions`), `AuditController` (`/audit/verify`, `/audit/chain-head`), Officer Inbox & Applicant Resubmit UI (clearing `x-mask` fields), `workflow.int.spec.ts` + `audit.tamper.int.spec.ts` (16/16 integration tests passing), and Playwright E2E + `axe-core` WCAG 2.1 AA (`1 passed`) | Ready for P6 release checklist |
 | 2026-12-26 | Antigravity | Completed Phase P4: wired `AppModule` + CORS + `seed.ts`, built `apps/web` (Tailwind v3 CSS tokens, `i18next` `en.json`, in-memory JWT + single-flight refresh, `AppShell`, `StateView`, `LoginPage`, `SchemaHubPage` with CodeMirror 6 + stale-preview guard + Radix Tabs/Dialogs + authenticated OpenAPI modal, `FormsCataloguePage`, `DynamicFormPage` with `customizeValidator` + label mapping, `SubmissionsPage`), added `rjsf-validator.spec.ts`, and verified `lint`, `typecheck`, `test`, and Vite/API `build` | Ready for P5 workflow & audit verification |
 | 2026-12-26 | Antigravity | Completed Phase P3: added `003_runtime_submissions` migration, `x-mask` helper, generic `RuntimeFormsService`/`Controller` (cached Ajv strict validation, tenant-safe `x-relation` checks, atomic `ref_counters`, JSONB + typed parent/child rows, resubmit bound to original `form_version_id`), fixed `uuid` column type in `schema-compiler` for `x-relation` FKs, and verified `runtime.int.spec.ts` (13/13 integration tests + all unit/lint/typecheck/build passing) | Ready for P4 Schema Hub UI |
