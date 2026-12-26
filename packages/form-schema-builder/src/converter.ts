@@ -1,6 +1,7 @@
 import type {
   FormPackageInput,
   LabelBundle,
+  SupportedLanguage,
   WorkflowDefinition,
   XMaskHint,
   XRelationHint,
@@ -108,7 +109,8 @@ export function compileBuilderModelToPackage(
   const uiSchema: Record<string, unknown> = {
     'ui:order': model.fields.map((f) => f.key),
   };
-  const labels: LabelBundle = {};
+  const enLabels: LabelBundle = { ...(model.labels?.en ?? {}) };
+  enLabels['form.title'] = enLabels['form.title'] || model.name;
 
   for (const field of model.fields) {
     if (field.required) {
@@ -117,7 +119,7 @@ export function compileBuilderModelToPackage(
 
     if (field.kind === 'group') {
       const labelKey = `field.${field.key}.label`;
-      labels[labelKey] = field.label || field.key;
+      enLabels[labelKey] = field.label || field.key;
 
       const childProps: Record<string, unknown> = {};
       const childReq: string[] = [];
@@ -130,7 +132,7 @@ export function compileBuilderModelToPackage(
         const compiledChild = compileScalarField(
           child,
           `field.${field.key}.${child.key}`,
-          labels,
+          enLabels,
         );
         childProps[child.key] = compiledChild.schema;
         if (Object.keys(compiledChild.ui).length > 0) {
@@ -152,7 +154,7 @@ export function compileBuilderModelToPackage(
         items: childUi,
       };
     } else {
-      const compiled = compileScalarField(field, `field.${field.key}`, labels);
+      const compiled = compileScalarField(field, `field.${field.key}`, enLabels);
       properties[field.key] = compiled.schema;
       if (Object.keys(compiled.ui).length > 0) {
         uiSchema[field.key] = compiled.ui;
@@ -160,12 +162,22 @@ export function compileBuilderModelToPackage(
     }
   }
 
+  const languages: SupportedLanguage[] =
+    model.languages && model.languages.length > 0 ? model.languages : ['en'];
+
+  const labelsOut: Partial<Record<SupportedLanguage, LabelBundle>> = {
+    en: enLabels,
+    ...(languages.includes('ta') && model.labels?.ta ? { ta: model.labels.ta } : {}),
+    ...(languages.includes('hi') && model.labels?.hi ? { hi: model.labels.hi } : {}),
+  };
+
   return {
     manifest: {
       specVersion: '0.1.0',
       code: model.code,
       name: model.name,
       version: model.version,
+      languages,
     },
     formSchema: {
       $schema: 'http://json-schema.org/draft-07/schema#',
@@ -176,7 +188,7 @@ export function compileBuilderModelToPackage(
     },
     uiSchema,
     ...(workflow ? { workflow } : {}),
-    labels: { en: labels },
+    labels: labelsOut,
   };
 }
 
@@ -269,11 +281,16 @@ export function parsePackageToBuilderModel(raw: unknown): ParseBuilderResult {
   const manifest = pkg.manifest as Record<string, unknown> | undefined;
   const formSchema = pkg.formSchema as Record<string, unknown> | undefined;
   const uiSchema = (pkg.uiSchema as Record<string, unknown> | undefined) ?? {};
-  const labelsObj = (pkg.labels as { en?: LabelBundle } | undefined)?.en ?? {};
+  const allLabels = (pkg.labels as Partial<Record<SupportedLanguage, LabelBundle>> | undefined) ?? {};
+  const labelsObj = allLabels.en ?? {};
 
   if (!manifest || !formSchema || typeof formSchema.properties !== 'object' || !formSchema.properties) {
     return { ok: false, error: 'Missing manifest or formSchema.properties' };
   }
+
+  const languages = Array.isArray(manifest.languages)
+    ? (manifest.languages as SupportedLanguage[])
+    : (['en'] as SupportedLanguage[]);
 
   const warnings: BuilderWarning[] = [];
   if ('definitions' in formSchema) {
@@ -334,6 +351,8 @@ export function parsePackageToBuilderModel(raw: unknown): ParseBuilderResult {
       code: String(manifest.code ?? 'form01'),
       name: String(manifest.name ?? 'Untitled Form'),
       version: Number(manifest.version ?? 1),
+      languages,
+      labels: allLabels,
       fields,
     },
   };

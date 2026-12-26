@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateView';
 import { apiFetch } from '../lib/api';
+import { applyLabelsToSchema, resolveLabelsForLanguage } from '../lib/labels';
 import { rjsfValidator } from '../lib/rjsf-validator';
 
 interface ActionRecord {
@@ -31,12 +32,14 @@ interface SubmissionDetail extends SubmissionRow {
   formName: string;
   formSchema: Record<string, unknown>;
   uiSchema: Record<string, unknown>;
+  labels?: Record<string, Record<string, string>>;
   maskedFields: string[];
   actions: ActionRecord[];
 }
 
 export function SubmissionsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language || 'en';
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<SubmissionDetail | null>(null);
   const [resubmitData, setResubmitData] = useState<Record<string, unknown>>({});
@@ -50,7 +53,9 @@ export function SubmissionsPage() {
 
   async function openDetail(id: string) {
     setResubmitError(null);
-    const detail = await apiFetch<SubmissionDetail>(`/api/v1/submissions/${id}`);
+    const detail = await apiFetch<SubmissionDetail>(
+      `/api/v1/submissions/${id}?lang=${encodeURIComponent(lang)}`,
+    );
     // Strip x-mask fields from initial resubmit formData so masked strings are never resubmitted
     const cleanData: Record<string, unknown> = { ...detail.payload };
     for (const key of detail.maskedFields ?? []) {
@@ -169,7 +174,10 @@ export function SubmissionsPage() {
                 ) : null}
                 <div className="mt-3">
                   <Form
-                    schema={selected.formSchema}
+                    schema={applyLabelsToSchema(
+                      selected.formSchema,
+                      resolveLabelsForLanguage(selected.labels, lang),
+                    )}
                     uiSchema={selected.uiSchema}
                     formData={resubmitData}
                     onChange={({ formData }) => setResubmitData(formData as Record<string, unknown>)}

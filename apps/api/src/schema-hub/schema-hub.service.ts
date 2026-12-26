@@ -263,16 +263,20 @@ export class SchemaHubService {
           .execute();
       }
 
-      await trx
-        .insertInto('label_bundles')
-        .values({
-          tenant_id: tenantId,
-          form_version_id: insertedVer.id,
-          lang: 'en',
-          bundle_version: 1,
-          labels_json: plan.ir.labels.en,
-        })
-        .execute();
+      for (const lang of plan.ir.languages) {
+        const bundle = plan.ir.labels[lang];
+        if (!bundle) continue;
+        await trx
+          .insertInto('label_bundles')
+          .values({
+            tenant_id: tenantId,
+            form_version_id: insertedVer.id,
+            lang,
+            bundle_version: 1,
+            labels_json: bundle,
+          })
+          .execute();
+      }
 
       await trx
         .insertInto('route_registry')

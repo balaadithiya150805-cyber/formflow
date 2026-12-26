@@ -1,4 +1,6 @@
 import type {
+  LabelBundle,
+  SupportedLanguage,
   XMaskHint,
   XRelationHint,
 } from '@formflow/form-package-spec';
@@ -39,6 +41,8 @@ export interface FormBuilderModel {
   code: string;
   name: string;
   version: number;
+  languages?: SupportedLanguage[];
+  labels?: Partial<Record<SupportedLanguage, LabelBundle>>;
   fields: BuilderField[];
 }
 

@@ -4,8 +4,8 @@ _Update at the end of every working session. A new session (human or AI) should 
 continue from this file alone._
 
 **Last updated:** 2026-12-26 by Antigravity
-**Current release:** MVP-B (Form Studio & Multi-Language) — Phase P7 complete
-**Current phase:** P7 done — ready for P8 (Multi-language label bundles)
+**Current release:** MVP-B (Form Studio & Multi-Language) — Phase P8 complete
+**Current phase:** P8 done — ready for P9 (Visual Workflow Designer)
 
 ## Phase checklist
 | Phase | Scope | Exit criterion | Status |
@@ -18,9 +18,10 @@ continue from this file alone._
 | P5 | Sequential workflow, inbox, timeline, audit chain | 1/2/3-level scenarios pass; chain verifies | done |
 | P6 | Hardening, docs, v0.1 tag | Release checklist in docs/GOVERNANCE.md done | done |
 | P7 | Form Studio: visual form builder, `form_drafts` CRUD, two-way JSON sync | Builder round-trips through compiler; drafts RLS-isolated | done |
+| P8 | Multilingual labels (`en`, `ta`, `hi`), compiler coverage gate, offline Noto Sans fonts | Coverage gate blocks incomplete translations; independent `bundle_version` updates; `en/ta/hi` UI parity | done |
 
 ## Next action
-Begin **Phase P8**: multi-language label bundles (`en`, `ta`, `hi`) and coverage gate in Form Studio & runtime.
+Begin **Phase P9**: visual workflow designer in Form Studio.
 
 ## Blockers and open questions for the NIC mentor
 1. Where will the code be hosted (NIC GitLab / GitHub) and who owns it?
@@ -35,6 +36,7 @@ Begin **Phase P8**: multi-language label bundles (`en`, `ta`, `hi`) and coverage
 ## Session log (newest first)
 | Date | Who/tool | What was done | Unfinished / notes |
 |---|---|---|---|
+| 2026-12-26 | Antigravity | Completed Phase P8 (Multilingual Labels & Coverage Gate): added `extractRequiredLabelKeys`/`validateLabelCoverage` in `@formflow/form-package-spec`, compiler coverage gate in `@formflow/schema-compiler`, `languages`/`labels` in `@formflow/form-schema-builder`, `006_label_bundles_insert_grant` migration, `?lang=en|ta|hi` runtime + `PUT .../labels/:lang` (`pg_advisory_xact_lock`, `bundle_version + 1`), `labels.int.spec.ts`, `@fontsource/noto-sans*` (`OFL-1.1` `400`+`700`), `ta.json`/`hi.json` + `i18n-parity.spec.ts`, `AppShell` `EN | தமிழ் | हिन्दी` switcher, and Form Studio Translations matrix tab; `packages/* build`, `lint`, `typecheck`, `test`, `build`, `test:int` (8 suites, 19/19), and `test:e2e` (1/1) all passing | Ready for P9 visual workflow designer |
 | 2026-12-26 | Antigravity | Completed Phase P7 (Form Studio): pure `@formflow/form-schema-builder` with `ui:order` preservation & compiler round-trip tests (2/2), `005_form_drafts` forced-RLS migration, `FormStudioController`/`Service` (`409` on duplicate code, `404` cross-tenant, audit logging), `studio-drafts.int.spec.ts`, and `FormStudioPage.tsx` (`@dnd-kit` + keyboard Move Up/Down + two-way CodeMirror sync + workflow presets); clean-checkout `packages/* build`, `lint`, `typecheck`, `test` (24/24), `build` passing | Verifying `pnpm test:int` |
 | 2026-12-26 | Antigravity | Completed Phase P6: added `.nvmrc`, updated `.github/workflows/ci.yml` with `test:int` + Playwright E2E, wrote `README.md` & `CHANGELOG.md`, upgraded `vite` to `6.4.6` (0 critical `pnpm audit` issues), added `backup-restore.int.spec.ts` (`pg_dump`/`psql` inside Postgres 16 containers), and verified `lint`, `typecheck`, `test` (22/22), `build`, `test:int` (6 suites, 17/17), and `test:e2e` (1/1) | `git commit`, `git tag v0.1.0`, and `git push` left for human |
 | 2026-12-26 | Antigravity | Completed Phase P5: pure `@formflow/workflow-verifier` (3/3) & `@formflow/workflow-engine` (2/2), `004_workflow_actions` migration, workflow publish gate (`E_NO_ASSIGNEE_LEVEL_k`), `WorkflowController` (`/tasks/inbox`, `/submissions/:id/actions`), `AuditController` (`/audit/verify`, `/audit/chain-head`), Officer Inbox & Applicant Resubmit UI (clearing `x-mask` fields), `workflow.int.spec.ts` + `audit.tamper.int.spec.ts` (16/16 integration tests passing), and Playwright E2E + `axe-core` WCAG 2.1 AA (`1 passed`) | Ready for P6 release checklist |

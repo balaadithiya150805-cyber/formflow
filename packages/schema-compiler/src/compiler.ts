@@ -1,4 +1,8 @@
-import type { PackageError } from '@formflow/form-package-spec';
+import {
+  extractRequiredLabelKeys,
+  validateLabelCoverage,
+  type PackageError,
+} from '@formflow/form-package-spec';
 import { diffFormIR } from './diff.js';
 import {
   exceedsPgIdentifierLimit,
@@ -87,6 +91,20 @@ export function compileFormPackage(
       }
     }
   }
+
+  // Label Coverage Gate: enforce complete translations for all declared languages
+  const requiredKeys = extractRequiredLabelKeys(
+    validated.pkg.formSchema,
+    validated.pkg.uiSchema,
+  );
+  errors.push(
+    ...validateLabelCoverage({
+      languages: validated.pkg.manifest.languages,
+      requiredKeys,
+      labels: validated.pkg.labels,
+      allowAutoEnglish: true,
+    }),
+  );
 
   if (errors.length > 0) {
     return { ok: false, errors };

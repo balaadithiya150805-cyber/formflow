@@ -284,4 +284,54 @@ formSchema:
       }
     });
   });
+
+  describe('Multilingual Label Coverage Gate (P8)', () => {
+    it('passes when all declared languages (en, ta, hi) have complete non-empty labels', () => {
+      const res = compileFormPackage({
+        manifest: {
+          specVersion: '0.1.0',
+          code: 'ml01',
+          name: 'Multilingual Form',
+          version: 1,
+          languages: ['en', 'ta', 'hi'],
+        },
+        formSchema: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { full_name: { type: 'string', maxLength: 80 } },
+        },
+        labels: {
+          en: { 'form.title': 'Multilingual Form', 'field.full_name.label': 'Full Name' },
+          ta: { 'form.title': 'பன்மொழி படிவம்', 'field.full_name.label': 'முழு பெயர்' },
+          hi: { 'form.title': 'बहुभाषी फॉर्म', 'field.full_name.label': 'पूरा नाम' },
+        },
+      });
+      expect(res.ok).toBe(true);
+    });
+
+    it('rejects missing or whitespace-only translations with E_MISSING_LABEL_KEY', () => {
+      const res = compileFormPackage({
+        manifest: {
+          specVersion: '0.1.0',
+          code: 'ml02',
+          name: 'Incomplete',
+          version: 1,
+          languages: ['en', 'ta'],
+        },
+        formSchema: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { full_name: { type: 'string' } },
+        },
+        labels: {
+          en: { 'form.title': 'Incomplete', 'field.full_name.label': '   ' },
+          ta: { 'form.title': 'படிவம்' },
+        },
+      });
+      expect(res.ok).toBe(false);
+      if (res.ok) return;
+      expect(res.errors.some((e) => e.path === '/labels/en/field.full_name.label')).toBe(true);
+      expect(res.errors.some((e) => e.path === '/labels/ta/field.full_name.label')).toBe(true);
+    });
+  });
 });

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { ErrorState, LoadingState } from '../components/StateView';
 import { ApiClientError, apiFetch, type ApiErrorDetail } from '../lib/api';
+import { applyLabelsToSchema, resolveLabelsForLanguage } from '../lib/labels';
 import { rjsfValidator } from '../lib/rjsf-validator';
 
 interface LoadedForm {
@@ -13,54 +14,29 @@ interface LoadedForm {
   version: number;
   formSchema: Record<string, unknown>;
   uiSchema: Record<string, unknown>;
-  labels: { en: Record<string, string> };
-}
-
-function applyLabelsToSchema(
-  schema: Record<string, unknown>,
-  labels: Record<string, string>,
-): Record<string, unknown> {
-  const props = schema.properties as Record<string, Record<string, unknown>> | undefined;
-  if (!props) return schema;
-  const nextProps: Record<string, Record<string, unknown>> = {};
-  for (const [key, prop] of Object.entries(props)) {
-    const label = labels[`field.${key}.label`];
-    const copy: Record<string, unknown> = { ...prop, ...(label ? { title: label } : {}) };
-    if (copy.type === 'array' && typeof copy.items === 'object' && copy.items !== null) {
-      const items = copy.items as Record<string, unknown>;
-      const childProps = items.properties as Record<string, Record<string, unknown>> | undefined;
-      if (childProps) {
-        const nextChild: Record<string, Record<string, unknown>> = {};
-        for (const [ck, cp] of Object.entries(childProps)) {
-          const cl = labels[`field.${key}.${ck}.label`];
-          nextChild[ck] = { ...cp, ...(cl ? { title: cl } : {}) };
-        }
-        copy.items = { ...items, properties: nextChild };
-      }
-    }
-    nextProps[key] = copy;
-  }
-  return { ...schema, properties: nextProps };
+  labels: Record<string, Record<string, string>>;
 }
 
 export function DynamicFormPage() {
   const { code = '' } = useParams();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language || 'en';
 
   const [submitBusy, setSubmitBusy] = useState(false);
   const [submitErrors, setSubmitErrors] = useState<ApiErrorDetail[] | null>(null);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
   const query = useQuery({
-    queryKey: ['forms', code],
-    queryFn: () => apiFetch<LoadedForm>(`/api/v1/forms/${code}`),
+    queryKey: ['forms', code, lang],
+    queryFn: () => apiFetch<LoadedForm>(`/api/v1/forms/${code}?lang=${encodeURIComponent(lang)}`),
     enabled: Boolean(code),
   });
 
   const labeledSchema = useMemo(() => {
     if (!query.data) return null;
-    return applyLabelsToSchema(query.data.formSchema, query.data.labels.en);
-  }, [query.data]);
+    const resolved = resolveLabelsForLanguage(query.data.labels, lang);
+    return applyLabelsToSchema(query.data.formSchema, resolved);
+  }, [query.data, lang]);
 
   async function handleSubmit(formData: unknown) {
     setSubmitBusy(true);

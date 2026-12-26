@@ -141,6 +141,15 @@ importers:
       '@dnd-kit/utilities':
         specifier: 3.2.2
         version: 3.2.2(react@18.3.1)
+      '@fontsource/noto-sans':
+        specifier: 5.2.5
+        version: 5.2.5
+      '@fontsource/noto-sans-devanagari':
+        specifier: 5.2.5
+        version: 5.2.5
+      '@fontsource/noto-sans-tamil':
+        specifier: 5.2.5
+        version: 5.2.5
       '@formflow/form-package-spec':
         specifier: workspace:*
         version: link:../../packages/form-package-spec
@@ -835,6 +844,15 @@ packages:
   '@fastify/busboy@2.1.1':
     resolution: {integrity: sha512-vBZP4NlzfOlerQTnba4aqZoMhE/a9HY7HRqoOPaETQcSQuWEIyZMHGfVu6w9wGtGK5fED5qRs2DteVCjOH60sA==}
     engines: {node: '>=14'}
+
+  '@fontsource/noto-sans-devanagari@5.2.5':
+    resolution: {integrity: sha512-u6LX1xHt+gQ4bkjr835vDdRNrogN24a+1AAMATVBvCtLgMMfCAZ50o3WDlpfQm89TPYpT1RPl3wjXjry9WV0Jg==}
+
+  '@fontsource/noto-sans-tamil@5.2.5':
+    resolution: {integrity: sha512-r3DYbKGWTYr3H+cGaw2tCzPMWNRVDEsq9HzWP783futCgyTNveThwjOcr2ijG08v6rrHXThHJxBx+XZR7l8OQQ==}
+
+  '@fontsource/noto-sans@5.2.5':
+    resolution: {integrity: sha512-g3hWgsQayHQGVXgQKjbHKpS7YQFQY8azwXFCi3ZkhgCK5fZXe3udeQYrZJJ4PMswGkNhoDPRR9OJZBlMjzZAEQ==}
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -5247,6 +5265,12 @@ snapshots:
       levn: 0.4.1
 
   '@fastify/busboy@2.1.1': {}
+
+  '@fontsource/noto-sans-devanagari@5.2.5': {}
+
+  '@fontsource/noto-sans-tamil@5.2.5': {}
+
+  '@fontsource/noto-sans@5.2.5': {}
 
   '@grpc/grpc-js@1.14.7':
     dependencies:

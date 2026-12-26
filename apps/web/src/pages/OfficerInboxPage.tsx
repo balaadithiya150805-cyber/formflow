@@ -32,7 +32,8 @@ interface SubmissionDetail extends InboxItem {
 }
 
 export function OfficerInboxPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language || 'en';
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -54,7 +55,9 @@ export function OfficerInboxPage() {
   async function openReview(id: string) {
     setActionError(null);
     setRemarks('');
-    const detail = await apiFetch<SubmissionDetail>(`/api/v1/submissions/${id}`);
+    const detail = await apiFetch<SubmissionDetail>(
+      `/api/v1/submissions/${id}?lang=${encodeURIComponent(lang)}`,
+    );
     setSelected(detail);
   }
 

@@ -21,7 +21,11 @@ import {
   FIELD_KEY_REGEX,
   FORM_CODE_REGEX,
   SAFE_RELATION_ALLOWLIST,
+  SUPPORTED_LANGUAGES,
+  extractRequiredLabelKeys,
+  validateLabelCoverage,
   xMaskSchema,
+  type SupportedLanguage,
   type WorkflowDefinition,
   type XMaskHint,
 } from '@formflow/form-package-spec';
@@ -205,9 +209,65 @@ export function FormStudioPage() {
     [model, preset],
   );
   const rawJson = useMemo(() => JSON.stringify(compiledPackage, null, 2), [compiledPackage]);
+  const enabledLanguages: SupportedLanguage[] = useMemo(
+    () => (model.languages?.length ? model.languages : ['en']),
+    [model.languages],
+  );
+  const requiredLabelKeys = useMemo(
+    () => extractRequiredLabelKeys(compiledPackage.formSchema, compiledPackage.uiSchema),
+    [compiledPackage.formSchema, compiledPackage.uiSchema],
+  );
+  const coverageErrors = useMemo(
+    () =>
+      validateLabelCoverage({
+        languages: enabledLanguages,
+        requiredKeys: requiredLabelKeys,
+        labels: compiledPackage.labels,
+        allowAutoEnglish: false,
+      }),
+    [enabledLanguages, requiredLabelKeys, compiledPackage.labels],
+  );
 
   if (user?.role !== 'tenant_admin') {
     return <PermissionDeniedState />;
+  }
+
+  function toggleLanguage(lang: SupportedLanguage, checked: boolean) {
+    if (lang === 'en') return;
+    const current = new Set<SupportedLanguage>(enabledLanguages);
+    if (checked) {
+      current.add(lang);
+    } else {
+      current.delete(lang);
+    }
+    updateModel({ ...model, languages: Array.from(current) });
+  }
+
+  function updateTranslationCell(lang: SupportedLanguage, key: string, value: string) {
+    const nextLabels = {
+      ...(model.labels ?? {}),
+      [lang]: {
+        ...(model.labels?.[lang] ?? {}),
+        [key]: value,
+      },
+    };
+    if (lang === 'en') {
+      if (key === 'form.title') {
+        updateModel({ ...model, name: value, labels: nextLabels });
+        return;
+      }
+      const fieldMatch = /^field\.([a-z0-9_]+)\.label$/.exec(key);
+      if (fieldMatch) {
+        const fKey = fieldMatch[1];
+        updateModel({
+          ...model,
+          fields: model.fields.map((f) => (f.key === fKey ? { ...f, label: value } : f)),
+          labels: nextLabels,
+        });
+        return;
+      }
+    }
+    updateModel({ ...model, labels: nextLabels });
   }
 
   const selectedField = model.fields.find((f) => f.id === selectedId) ?? null;
@@ -520,6 +580,12 @@ export function FormStudioPage() {
               >
                 {t('studio.rawTab')}
               </Tabs.Trigger>
+              <Tabs.Trigger
+                value="translations"
+                className="px-3 py-1.5 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary"
+              >
+                {t('studio.tabTranslations')}
+              </Tabs.Trigger>
             </Tabs.List>
 
             <Tabs.Content value="canvas" className="space-y-2">
@@ -582,6 +648,96 @@ export function FormStudioPage() {
                     </li>
                   ))}
                 </ul>
+              ) : null}
+            </Tabs.Content>
+
+            <Tabs.Content value="translations" className="space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border border-border bg-surface p-2">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-medium">{t('studio.languagesLabel')}:</span>
+                  {SUPPORTED_LANGUAGES.map((lang) => {
+                    const checked = enabledLanguages.includes(lang);
+                    return (
+                      <label key={lang} className="inline-flex items-center gap-1">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={lang === 'en'}
+                          onChange={(e) => toggleLanguage(lang, e.target.checked)}
+                        />
+                        <span className="uppercase">{lang}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{t('studio.coverageLabel')}:</span>
+                  {enabledLanguages.map((lang) => {
+                    const bundle = (compiledPackage.labels as Record<string, Record<string, string> | undefined>)[lang] ?? {};
+                    const count = requiredLabelKeys.filter((k) => (bundle[k] ?? '').trim().length > 0).length;
+                    const complete = count === requiredLabelKeys.length;
+                    return (
+                      <span
+                        key={lang}
+                        className={`border px-1.5 py-0.5 font-mono ${
+                          complete ? 'border-success text-success' : 'border-error text-error'
+                        }`}
+                      >
+                        {lang.toUpperCase()}: {count}/{requiredLabelKeys.length}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse border border-border text-left">
+                  <thead>
+                    <tr className="border-b border-border bg-surface">
+                      <th className="p-2">{t('studio.colKey')}</th>
+                      {enabledLanguages.map((lang) => (
+                        <th key={lang} className="p-2">
+                          {lang === 'en'
+                            ? t('studio.langEn')
+                            : lang === 'ta'
+                              ? t('studio.langTa')
+                              : t('studio.langHi')}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {requiredLabelKeys.map((key) => (
+                      <tr key={key} className="border-b border-border">
+                        <td className="p-2 font-mono text-[11px]">{key}</td>
+                        {enabledLanguages.map((lang) => {
+                          const bundle =
+                            (compiledPackage.labels as Record<string, Record<string, string> | undefined>)[lang] ?? {};
+                          const val = bundle[key] ?? '';
+                          const missing = val.trim().length === 0;
+                          return (
+                            <td key={lang} className="p-1.5">
+                              <input
+                                type="text"
+                                aria-label={`${key} (${lang})`}
+                                value={val}
+                                onChange={(e) => updateTranslationCell(lang, key, e.target.value)}
+                                className={`w-full border px-2 py-1 ${
+                                  missing ? 'border-error bg-error/5' : 'border-border bg-bg'
+                                }`}
+                              />
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {coverageErrors.length > 0 ? (
+                <p className="text-error">
+                  {coverageErrors.length} {t('hub.validationErrors')}
+                </p>
               ) : null}
             </Tabs.Content>
           </Tabs.Root>

@@ -1,14 +1,24 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { CheckSquare, FileCode2, FileText, Inbox, LayoutGrid, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 
+const UI_LANGUAGES = [
+  { code: 'en', label: 'EN' },
+  { code: 'ta', label: 'தமிழ்' },
+  { code: 'hi', label: 'हिन्दी' },
+] as const;
+
 export function AppShell({ children }: { children: ReactNode }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
   const location = useLocation();
   const [fontScale, setFontScale] = useState<'sm' | 'base' | 'lg'>('base');
+
+  useEffect(() => {
+    document.documentElement.lang = i18n.language || 'en';
+  }, [i18n.language]);
 
   const scaleClass =
     fontScale === 'sm' ? 'text-sm' : fontScale === 'lg' ? 'text-lg' : 'text-base';
@@ -48,6 +58,29 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3">
+            <div
+              className="flex items-center border border-white/30 text-xs"
+              role="group"
+              aria-label={t('app.languageLabel')}
+            >
+              {UI_LANGUAGES.map((lang, idx) => {
+                const active = (i18n.language || 'en') === lang.code;
+                return (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => void i18n.changeLanguage(lang.code)}
+                    className={`px-2 py-1 hover:bg-white/10 ${
+                      idx > 0 ? 'border-l border-white/30' : ''
+                    } ${active ? 'bg-white/20 font-semibold' : ''}`}
+                  >
+                    {lang.label}
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="flex items-center border border-white/30 text-xs" role="group" aria-label="Text size">
               <button
                 type="button"

@@ -1,6 +1,7 @@
 import type {
   FormPackageInput,
   LabelBundle,
+  SupportedLanguage,
   WorkflowDefinition,
   XMaskHint,
   XRelationHint,
@@ -43,11 +44,12 @@ export interface FormIR {
   version: number;
   generation: number;
   physicalTable: string;
+  languages: SupportedLanguage[];
   fields: IrField[];
   childGroups: IrChildGroup[];
   workflow: WorkflowDefinition | null;
   uiSchema: Record<string, unknown>;
-  labels: { en: LabelBundle };
+  labels: Partial<Record<SupportedLanguage, LabelBundle>> & { en: LabelBundle };
 }
 
 function toTitleLabel(key: string): string {
@@ -162,6 +164,9 @@ export function buildFormIR(
   const childGroups: IrChildGroup[] = [];
   const autoUi: Record<string, unknown> = {};
   const autoLabels: LabelBundle = { ...(pkg.labels?.en ?? {}) };
+  if (!autoLabels['form.title']) {
+    autoLabels['form.title'] = pkg.manifest.name;
+  }
 
   for (const [key, rawProp] of Object.entries(properties)) {
     const resolved = resolveDef(rawProp, definitions);
@@ -209,10 +214,14 @@ export function buildFormIR(
     version: pkg.manifest.version,
     generation,
     physicalTable: resolveTableName(formCode, generation, tenantKey),
+    languages: pkg.manifest.languages ?? ['en'],
     fields,
     childGroups,
     workflow: pkg.workflow ?? null,
     uiSchema: pkg.uiSchema ?? autoUi,
-    labels: { en: autoLabels },
+    labels: {
+      ...(pkg.labels ?? {}),
+      en: autoLabels,
+    },
   };
 }
