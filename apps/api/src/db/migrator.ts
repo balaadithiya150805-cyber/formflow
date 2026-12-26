@@ -2,11 +2,13 @@ import { Kysely, Migration, MigrationProvider, Migrator, PostgresDialect } from 
 import { Pool } from 'pg';
 import * as m001 from './migrations/001_core_roles_and_tables';
 import * as m002 from './migrations/002_form_registry';
+import * as m003 from './migrations/003_runtime_submissions';
 import type { Database } from './types';
 
 const migrations: Record<string, Migration> = {
   '001_core_roles_and_tables': m001,
   '002_form_registry': m002,
+  '003_runtime_submissions': m003,
 };
 
 class StaticMigrationProvider implements MigrationProvider {

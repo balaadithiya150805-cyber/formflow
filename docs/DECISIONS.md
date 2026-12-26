@@ -33,5 +33,5 @@ history, mark superseded decisions instead.
 | `@rjsf/core@5.24.7`, `@rjsf/utils@5.24.7`, `@rjsf/validator-ajv8@5.24.7` | Apache-2.0 | Schema-driven form rendering in React | Custom form renderer |
 | `i18next@24.2.3`, `react-i18next@15.4.1`, `lucide-react@0.483.0` | MIT / ISC | Externalised UI strings and icons | Custom i18n context |
 | `@testcontainers/postgresql@10.22.0`, `jest@29.7.0`, `supertest@7.0.0` | MIT | Unit and real-Postgres integration testing | Mocking Postgres (rejected: cannot verify RLS) |
-| `ajv@8.17.1`, `ajv-formats@3.0.1` | MIT | Strict JSON Schema draft-07 validation in pure `schema-compiler` | Custom validator |
+| `ajv@8.17.1`, `ajv-formats@3.0.1` | MIT | Strict JSON Schema draft-07 validation in pure `schema-compiler` and `api` generic runtime | Custom validator |
 | `yaml@2.7.0` | ISC | Safe core-schema YAML-to-JSON normalization for Form Packages | `js-yaml` |

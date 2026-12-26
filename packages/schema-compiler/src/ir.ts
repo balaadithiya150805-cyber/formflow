@@ -9,6 +9,7 @@ import { resolveChildTableName, resolveTableName } from './identifiers.js';
 
 export type IrFieldType =
   | 'string'
+  | 'uuid'
   | 'number'
   | 'integer'
   | 'boolean'
@@ -98,6 +99,8 @@ function buildField(
     type = 'date';
   } else if (node.format === 'date-time') {
     type = 'date-time';
+  } else if (node.format === 'uuid' || node['x-relation']) {
+    type = 'uuid';
   }
 
   const maxLength =

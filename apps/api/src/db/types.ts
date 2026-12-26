@@ -18,7 +18,7 @@ export interface IdentitiesTable {
   display_name: string;
   status: 'active' | 'locked' | 'disabled';
   created_at: Generated<Timestamp>;
-  updated_at: Generated<Timestamp>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
 export interface DepartmentsTable {
@@ -145,6 +145,43 @@ export interface RouteRegistryTable {
   created_at: Generated<Timestamp>;
 }
 
+export type SubmissionStatus =
+  | 'SUBMITTED'
+  | 'IN_REVIEW'
+  | 'RETURNED'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export interface SubmissionsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  form_definition_id: string;
+  form_version_id: string;
+  workflow_version_id: string | null;
+  reference_no: string;
+  applicant_id: string;
+  department_id: string | null;
+  status: SubmissionStatus;
+  current_level: number | null;
+  return_level: number | null;
+  current_revision_no: number;
+  payload_jsonb: Record<string, unknown>;
+  data_snapshots: Record<string, unknown>;
+  created_at: Generated<Timestamp>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
+export interface SubmissionRevisionsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  submission_id: string;
+  revision_no: number;
+  form_version_id: string;
+  payload_jsonb: Record<string, unknown>;
+  submitted_by: string;
+  created_at: Generated<Timestamp>;
+}
+
 export interface Database {
   tenants: TenantsTable;
   identities: IdentitiesTable;
@@ -160,4 +197,6 @@ export interface Database {
   workflow_versions: WorkflowVersionsTable;
   label_bundles: LabelBundlesTable;
   route_registry: RouteRegistryTable;
+  submissions: SubmissionsTable;
+  submission_revisions: SubmissionRevisionsTable;
 }

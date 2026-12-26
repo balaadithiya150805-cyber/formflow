@@ -13,9 +13,9 @@ and passes. A requirement without a test is not "done".
 | RQ-06 | Diff classifies changes safe or breaking | MVP-A / P1 | diff goldens | passing (`compiler.spec.ts`) |
 | RQ-07 | Publish runs dry run, requires approval, applies in one transaction | MVP-A / P2 | apply.int.spec | passing (`apply.int.spec.ts`) |
 | RQ-08 | Every generated table has RLS enabled and forced | MVP-A / P2 | rls-catalog.spec | passing (`apply.int.spec.ts`) |
-| RQ-09 | Published form accepts submissions with no redeploy | MVP-A / P3 | runtime.int.spec | open |
-| RQ-10 | Reference numbers are unique under concurrency | MVP-A / P3 | refnum.concurrency.spec | open |
-| RQ-11 | Resubmission creates an immutable new revision | MVP-A / P3 | revision.spec | open |
+| RQ-09 | Published form accepts submissions with no redeploy | MVP-A / P3 | runtime.int.spec | passing (`runtime.int.spec.ts`) |
+| RQ-10 | Reference numbers are unique under concurrency | MVP-A / P3 | refnum.concurrency.spec | passing (`runtime.int.spec.ts`) |
+| RQ-11 | Resubmission creates an immutable new revision | MVP-A / P3 | revision.spec | passing (`runtime.int.spec.ts`) |
 | RQ-12 | Sequential 1..N approval with approve, reject, return | MVP-A / P5 | workflow scenario matrix | open |
 | RQ-13 | Return re-enters the same level | MVP-A / P5 | workflow.return.spec | open |
 | RQ-14 | Submitter cannot approve own submission | MVP-A / P5 | workflow.sod.spec | open |

@@ -23,6 +23,8 @@ function sqlType(field: IrField): string {
   switch (field.type) {
     case 'string':
       return `varchar(${field.maxLength ?? 255})`;
+    case 'uuid':
+      return 'uuid';
     case 'number':
       return `numeric(${field.precision ?? 14},${field.scale ?? 2})`;
     case 'integer':
