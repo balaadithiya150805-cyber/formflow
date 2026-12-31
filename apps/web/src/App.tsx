@@ -5,11 +5,13 @@ import { AppShell } from './components/AppShell';
 import { LoadingState } from './components/StateView';
 import { DynamicFormPage } from './pages/DynamicFormPage';
 import { FormsCataloguePage } from './pages/FormsCataloguePage';
+import { FormStudioPage } from './pages/FormStudioPage';
+import { JsonBuilderPage } from './pages/JsonBuilderPage';
 import { LoginPage } from './pages/LoginPage';
 import { OfficerInboxPage } from './pages/OfficerInboxPage';
 import { SchemaHubPage } from './pages/SchemaHubPage';
-import { FormStudioPage } from './pages/FormStudioPage';
 import { SubmissionsPage } from './pages/SubmissionsPage';
+import { UploadPackagePage } from './pages/UploadPackagePage';
 
 const queryClient = new QueryClient();
 
@@ -34,6 +36,14 @@ function ProtectedRoutes() {
       <Route
         path="/studio"
         element={user.role === 'tenant_admin' ? <FormStudioPage /> : <Navigate to={homePath} replace />}
+      />
+      <Route
+        path="/admin/build-json"
+        element={user.role === 'tenant_admin' ? <JsonBuilderPage /> : <Navigate to={homePath} replace />}
+      />
+      <Route
+        path="/admin/upload-package"
+        element={user.role === 'tenant_admin' ? <UploadPackagePage /> : <Navigate to={homePath} replace />}
       />
       <Route path="/inbox" element={<OfficerInboxPage />} />
       <Route path="/forms" element={<FormsCataloguePage />} />

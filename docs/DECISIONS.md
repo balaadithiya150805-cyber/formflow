@@ -46,3 +46,4 @@ history, mark superseded decisions instead.
 | `ioredis@5.6.0` | MIT | Redis client for `x-datasource` option caching (`ff:ds:<tenantId>:<code>`) with lazy connect (P10A) | Unbounded in-memory map (fails multi-instance) |
 | `@aws-sdk/client-s3@3.775.0`, `@aws-sdk/s3-request-presigner@3.775.0` | Apache-2.0 | S3-compatible client & 120s presigned download URLs for private MinIO attachments (P10A) | Local filesystem uploads (not object-store portable) |
 | `@types/multer@1.4.12` (dev), `@testcontainers/redis@10.22.0` (dev), `testcontainers@10.22.0` (dev) | MIT | Multer file upload types & Redis/MinIO Testcontainers for P10A integration tests | Mocked storage/cache |
+| `fflate@0.8.2` | MIT | Pure-JS zero-dependency browser/Node zip creation and extraction for Admin JSON Schema Package Builder and Importer | `jszip` (larger, older CJS footprint) |
