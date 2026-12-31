@@ -10,6 +10,7 @@ import * as m007 from './migrations/007_attachments_and_datasources';
 import * as m008 from './migrations/008_admin_form_delete_grants';
 import * as m009 from './migrations/009_subscriptions_and_billing';
 import * as m010 from './migrations/010_super_admin_and_platform_ops';
+import * as m011 from './migrations/011_tenant_branding';
 import type { Database } from './types';
 
 const migrations: Record<string, Migration> = {
@@ -23,6 +24,7 @@ const migrations: Record<string, Migration> = {
   '008_admin_form_delete_grants': m008,
   '009_subscriptions_and_billing': m009,
   '010_super_admin_and_platform_ops': m010,
+  '011_tenant_branding': m011,
 };
 
 class StaticMigrationProvider implements MigrationProvider {

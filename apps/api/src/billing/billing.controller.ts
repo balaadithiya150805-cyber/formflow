@@ -2,12 +2,16 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   Post,
   Req,
+  UploadedFiles,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import {
@@ -15,6 +19,11 @@ import {
   requireAction,
   type AuthenticatedRequest,
 } from '../auth/auth.guard';
+import {
+  BrandingService,
+  HEX_COLOR_RE,
+  type UploadedFileLike,
+} from '../branding/branding.service';
 import { BillingService } from './billing.service';
 
 const planCodeSchema = z.enum(['starter', 'growth', 'enterprise']);
@@ -58,7 +67,10 @@ const serviceRequestSchema = z.object({
 @ApiTags('billing')
 @Controller()
 export class BillingController {
-  constructor(private readonly billingService: BillingService) {}
+  constructor(
+    private readonly billingService: BillingService,
+    private readonly brandingService: BrandingService,
+  ) {}
 
   @Get('public/plans')
   async listPublicPlans() {
@@ -68,7 +80,25 @@ export class BillingController {
 
   @Post('public/subscribe')
   @HttpCode(201)
-  async subscribe(@Body() body: unknown) {
+  @UseInterceptors(
+    FileFieldsInterceptor(
+      [
+        { name: 'logo', maxCount: 1 },
+        { name: 'banner', maxCount: 1 },
+        { name: 'loginCover', maxCount: 1 },
+      ],
+      { limits: { fileSize: 5 * 1024 * 1024 } },
+    ),
+  )
+  async subscribe(
+    @Body() body: unknown,
+    @UploadedFiles()
+    files?: {
+      logo?: UploadedFileLike[];
+      banner?: UploadedFileLike[];
+      loginCover?: UploadedFileLike[];
+    },
+  ) {
     const parsed = subscribeSchema.safeParse(body);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -80,7 +110,56 @@ export class BillingController {
         })),
       });
     }
-    return this.billingService.selfServeSubscribe(parsed.data);
+
+    const rawBody = (typeof body === 'object' && body !== null ? body : {}) as Record<
+      string,
+      string | undefined
+    >;
+    const brandingFiles = {
+      logo: files?.logo?.[0],
+      banner: files?.banner?.[0],
+      loginCover: files?.loginCover?.[0],
+    };
+    const hasBrandingFiles = Boolean(
+      brandingFiles.logo || brandingFiles.banner || brandingFiles.loginCover,
+    );
+    const hasBrandingFields = Boolean(
+      rawBody.displayName || rawBody.tagline || rawBody.primaryColor || rawBody.footerText,
+    );
+
+    if (rawBody.primaryColor && !HEX_COLOR_RE.test(rawBody.primaryColor)) {
+      throw new BadRequestException({
+        code: 'E_INVALID_COLOR',
+        message: 'Primary color must be a valid 6-digit hex code (e.g., #5B3FD6).',
+      });
+    }
+
+    if (hasBrandingFiles && parsed.data.planCode === 'starter') {
+      throw new ForbiddenException({
+        code: 'PLAN_LIMIT_EXCEEDED',
+        limitType: 'custom_branding',
+        message:
+          'Custom branding is not included on the Starter plan. Please choose Growth or Enterprise.',
+      });
+    }
+
+    const result = await this.billingService.selfServeSubscribe(
+      parsed.data,
+      hasBrandingFiles || hasBrandingFields
+        ? {
+            brandingService: this.brandingService,
+            metadata: {
+              displayName: rawBody.displayName,
+              tagline: rawBody.tagline,
+              primaryColor: rawBody.primaryColor || '#5B3FD6',
+              footerText: rawBody.footerText,
+            },
+            files: brandingFiles,
+          }
+        : undefined,
+    );
+
+    return result;
   }
 
   @ApiBearerAuth()

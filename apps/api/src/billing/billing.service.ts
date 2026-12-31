@@ -10,6 +10,11 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 import { appendAuditEventInTx } from '../audit/audit-writer';
 import { AUTH_TOKENS } from '../auth/auth.controller';
 import type { AccessTokenClaims } from '../auth/jwt-token.service';
+import type {
+  BrandingFilesInput,
+  BrandingMetadataInput,
+  BrandingService,
+} from '../branding/branding.service';
 import { withTenantContext } from '../db/tenant-context';
 import type {
   BillingCycle,
@@ -125,11 +130,19 @@ export class BillingService {
     }));
   }
 
-  async selfServeSubscribe(input: SelfServeSubscribeInput): Promise<{
+  async selfServeSubscribe(
+    input: SelfServeSubscribeInput,
+    branding?: {
+      brandingService: BrandingService;
+      metadata: BrandingMetadataInput;
+      files: BrandingFilesInput;
+    },
+  ): Promise<{
     tenantCode: string;
     adminEmail: string;
     planCode: PlanCode;
     invoiceNumber: string;
+    logoUrl: string | null;
   }> {
     const tenantCode = input.tenantCode.trim().toLowerCase();
     const adminEmail = input.adminEmail.trim().toLowerCase();
@@ -186,6 +199,11 @@ export class BillingService {
     const periodEnd = new Date(
       periodStart.getTime() + (billingCycle === 'annual' ? 365 : 30) * 24 * 60 * 60 * 1000,
     );
+
+    const uploadedBranding =
+      branding && plan.custom_branding_enabled
+        ? await branding.brandingService.uploadBrandingFiles(tenantId, branding.files)
+        : {};
 
     try {
       return await this.db.transaction().execute(async (trx) => {
@@ -301,11 +319,23 @@ export class BillingService {
           },
         });
 
+        if (branding && plan.custom_branding_enabled) {
+          await branding.brandingService.upsertBrandingInTx(
+            trx,
+            tenantId,
+            branding.metadata,
+            uploadedBranding,
+          );
+        }
+
         return {
           tenantCode,
           adminEmail,
           planCode: plan.code,
           invoiceNumber,
+          logoUrl: uploadedBranding.logoKey
+            ? `/api/v1/public/tenants/${encodeURIComponent(tenantCode)}/branding/logo`
+            : null,
         };
       });
     } catch (err) {

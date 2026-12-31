@@ -1,5 +1,6 @@
 import {
   CreateBucketCommand,
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
   PutObjectCommand,
@@ -85,5 +86,27 @@ export class MinioStorageService {
       ResponseContentType: mimeType,
     });
     return getSignedUrl(this.getClient(), cmd, { expiresIn: expiresInSeconds });
+  }
+
+  async getObject(storageKey: string): Promise<{ body: Buffer; contentType: string }> {
+    const bucket = await this.ensurePrivateBucket();
+    const res = await this.getClient().send(
+      new GetObjectCommand({ Bucket: bucket, Key: storageKey }),
+    );
+    const bytes = await res.Body?.transformToByteArray();
+    if (!bytes) {
+      throw new Error(`Empty object body for key ${storageKey}`);
+    }
+    return {
+      body: Buffer.from(bytes),
+      contentType: res.ContentType ?? 'application/octet-stream',
+    };
+  }
+
+  async deleteObject(storageKey: string): Promise<void> {
+    const bucket = await this.ensurePrivateBucket();
+    await this.getClient().send(
+      new DeleteObjectCommand({ Bucket: bucket, Key: storageKey }),
+    );
   }
 }

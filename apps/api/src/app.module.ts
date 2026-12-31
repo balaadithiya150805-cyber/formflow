@@ -14,6 +14,8 @@ import { JwtTokenService } from './auth/jwt-token.service';
 import { RefreshTokenService } from './auth/refresh-token.service';
 import { BillingController } from './billing/billing.controller';
 import { BillingService } from './billing/billing.service';
+import { BrandingController } from './branding/branding.controller';
+import { BrandingService } from './branding/branding.service';
 import { DatasourcesController } from './datasources/datasources.controller';
 import { DatasourcesService } from './datasources/datasources.service';
 import { RedisCacheService } from './datasources/redis-cache.service';
@@ -76,6 +78,7 @@ function getJwtConfig() {
     AttachmentsController,
     DatasourcesController,
     BillingController,
+    BrandingController,
     SuperAdminController,
   ],
   providers: [
@@ -127,6 +130,7 @@ function getJwtConfig() {
     RedisCacheService,
     DatasourcesService,
     BillingService,
+    BrandingService,
     SuperAdminService,
   ],
 })

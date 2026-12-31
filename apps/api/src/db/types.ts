@@ -306,6 +306,23 @@ export interface ServiceRequestsTable {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface TenantBrandingTable {
+  id: Generated<string>;
+  tenant_id: string;
+  display_name: string | null;
+  tagline: string | null;
+  primary_color: Generated<string>;
+  footer_text: string | null;
+  logo_object_key: string | null;
+  logo_mime_type: string | null;
+  banner_object_key: string | null;
+  banner_mime_type: string | null;
+  login_cover_object_key: string | null;
+  login_cover_mime_type: string | null;
+  created_at: Generated<Timestamp>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface Database {
   tenants: TenantsTable;
   identities: IdentitiesTable;
@@ -331,4 +348,5 @@ export interface Database {
   tenant_subscriptions: TenantSubscriptionsTable;
   subscription_invoices: SubscriptionInvoicesTable;
   service_requests: ServiceRequestsTable;
+  tenant_branding: TenantBrandingTable;
 }
