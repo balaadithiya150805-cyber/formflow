@@ -22,3 +22,18 @@ export async function withTenantContext<T>(
     return fn(trx);
   });
 }
+
+/**
+ * Wraps platform-level super_admin operations in a transaction with
+ * transaction-local `app.is_super_admin = 'true'` so cross-tenant RLS
+ * policies apply ONLY inside explicitly authorized SuperAdminService methods.
+ */
+export async function withSuperAdminContext<T>(
+  db: Kysely<Database>,
+  fn: (trx: Transaction<Database>) => Promise<T>,
+): Promise<T> {
+  return db.transaction().execute(async (trx) => {
+    await sql`SELECT set_config('app.is_super_admin', 'true', true)`.execute(trx);
+    return fn(trx);
+  });
+}

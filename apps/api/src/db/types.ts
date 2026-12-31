@@ -243,7 +243,7 @@ export interface DatasourceDefinitionsTable {
 export type PlanCode = 'starter' | 'growth' | 'enterprise';
 export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'cancelled';
 export type BillingCycle = 'monthly' | 'annual';
-export type PaymentMethod = 'simulated_upi' | 'simulated_card' | 'free_tier';
+export type PaymentMethod = 'simulated_upi' | 'simulated_card' | 'free_tier' | 'manual_override';
 export type ServiceRequestType =
   | 'custom_form_digitization'
   | 'workflow_setup'
@@ -301,7 +301,9 @@ export interface ServiceRequestsTable {
   title: string;
   details: string;
   status: ServiceRequestStatus;
+  admin_notes: string | null;
   created_at: Generated<Timestamp>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
 export interface Database {

@@ -14,6 +14,7 @@ import { PricingPage } from './pages/PricingPage';
 import { SchemaHubPage } from './pages/SchemaHubPage';
 import { SubmissionsPage } from './pages/SubmissionsPage';
 import { SubscribePage } from './pages/SubscribePage';
+import { SuperAdminPage } from './pages/SuperAdminPage';
 import { UploadPackagePage } from './pages/UploadPackagePage';
 
 const queryClient = new QueryClient();
@@ -24,14 +25,20 @@ function ProtectedRoutes() {
   if (!user) return <Navigate to="/login" replace />;
 
   const homePath =
-    user.role === 'tenant_admin'
-      ? '/hub'
-      : user.role === 'officer'
-        ? '/inbox'
-        : '/forms';
+    user.role === 'super_admin'
+      ? '/super-admin'
+      : user.role === 'tenant_admin'
+        ? '/hub'
+        : user.role === 'officer'
+          ? '/inbox'
+          : '/forms';
 
   return (
     <Routes>
+      <Route
+        path="/super-admin"
+        element={user.role === 'super_admin' ? <SuperAdminPage /> : <Navigate to="/forms" replace />}
+      />
       <Route
         path="/hub"
         element={user.role === 'tenant_admin' ? <SchemaHubPage /> : <Navigate to={homePath} replace />}

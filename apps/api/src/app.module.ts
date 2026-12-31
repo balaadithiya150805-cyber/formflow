@@ -25,6 +25,8 @@ import { SchemaHubController } from './schema-hub/schema-hub.controller';
 import { SCHEMA_HUB_TOKENS, SchemaHubService } from './schema-hub/schema-hub.service';
 import { FormStudioController } from './studio/studio.controller';
 import { FormStudioService } from './studio/studio.service';
+import { SuperAdminController } from './super-admin/super-admin.controller';
+import { SuperAdminService } from './super-admin/super-admin.service';
 import { WorkflowController } from './workflow/workflow.controller';
 import { WorkflowService } from './workflow/workflow.service';
 
@@ -74,6 +76,7 @@ function getJwtConfig() {
     AttachmentsController,
     DatasourcesController,
     BillingController,
+    SuperAdminController,
   ],
   providers: [
     {
@@ -124,6 +127,7 @@ function getJwtConfig() {
     RedisCacheService,
     DatasourcesService,
     BillingService,
+    SuperAdminService,
   ],
 })
 export class AppModule {}

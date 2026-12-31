@@ -235,7 +235,51 @@ async function seed(): Promise<void> {
       }
     }
 
-    console.log('Dev seed complete (tenants: alpha, beta; password: DemoUser!2026)');
+    // Seed platform tenant and super_admin account (idempotent)
+    const platformTenantRes = await pool.query<{ id: string }>(
+      `INSERT INTO tenants (code, name, status) VALUES ('platform', 'FormFlow Platform', 'active')
+       ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, status = 'active'
+       RETURNING id`,
+    );
+    const platformTenantId = platformTenantRes.rows[0]!.id;
+
+    const platformDeptRes = await pool.query<{ id: string }>(
+      `INSERT INTO departments (tenant_id, code, name) VALUES ($1, 'platform_ops', 'Platform Operations')
+       ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name
+       RETURNING id`,
+      [platformTenantId],
+    );
+    const platformDeptId = platformDeptRes.rows[0]!.id;
+
+    const superAdminIdentityRes = await pool.query<{ id: string }>(
+      `INSERT INTO identities (email, password_hash, display_name)
+       VALUES ('superadmin@formflow.io', $1, 'Platform Super Admin')
+       ON CONFLICT (email) DO UPDATE SET display_name = EXCLUDED.display_name
+       RETURNING id`,
+      [demoPasswordHash],
+    );
+    const superAdminIdentityId = superAdminIdentityRes.rows[0]!.id;
+
+    const existingSuperMembership = await pool.query<{ id: string }>(
+      `SELECT id FROM memberships WHERE tenant_id = $1 AND identity_id = $2 LIMIT 1`,
+      [platformTenantId, superAdminIdentityId],
+    );
+    if (existingSuperMembership.rows.length > 0) {
+      await pool.query(
+        `UPDATE memberships
+         SET role = 'super_admin', department_id = $1, designation_id = NULL, status = 'active'
+         WHERE id = $2`,
+        [platformDeptId, existingSuperMembership.rows[0]!.id],
+      );
+    } else {
+      await pool.query(
+        `INSERT INTO memberships (tenant_id, identity_id, role, department_id, designation_id, status)
+         VALUES ($1, $2, 'super_admin', $3, NULL, 'active')`,
+        [platformTenantId, superAdminIdentityId, platformDeptId],
+      );
+    }
+
+    console.log('Dev seed complete (tenants: platform, alpha, beta; password: DemoUser!2026)');
   } finally {
     await pool.end();
   }

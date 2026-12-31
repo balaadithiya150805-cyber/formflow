@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { CheckSquare, CreditCard, FileCode2, FilePlus2, FileText, Inbox, LayoutGrid, LogOut, Upload } from 'lucide-react';
+import { CheckSquare, CreditCard, FileCode2, FilePlus2, FileText, Inbox, LayoutGrid, LogOut, Shield, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -23,22 +23,25 @@ export function AppShell({ children }: { children: ReactNode }) {
   const scaleClass =
     fontScale === 'sm' ? 'text-sm' : fontScale === 'lg' ? 'text-lg' : 'text-base';
 
-  const navItems = [
-    ...(user?.role === 'tenant_admin'
-      ? [
-          { to: '/hub', label: t('nav.schemaHub'), icon: FileCode2 },
-          { to: '/studio', label: t('nav.studio'), icon: LayoutGrid },
-          { to: '/admin/build-json', label: t('nav.buildJson'), icon: FilePlus2 },
-          { to: '/admin/upload-package', label: t('nav.uploadPackage'), icon: Upload },
-          { to: '/admin/billing', label: t('nav.billing'), icon: CreditCard },
-        ]
-      : []),
-    ...(user?.role === 'officer' || user?.role === 'tenant_admin'
-      ? [{ to: '/inbox', label: t('nav.inbox'), icon: CheckSquare }]
-      : []),
-    { to: '/forms', label: t('nav.forms'), icon: FileText },
-    { to: '/submissions', label: t('nav.submissions'), icon: Inbox },
-  ];
+  const navItems =
+    user?.role === 'super_admin'
+      ? [{ to: '/super-admin', label: t('nav.superAdmin'), icon: Shield }]
+      : [
+          ...(user?.role === 'tenant_admin'
+            ? [
+                { to: '/hub', label: t('nav.schemaHub'), icon: FileCode2 },
+                { to: '/studio', label: t('nav.studio'), icon: LayoutGrid },
+                { to: '/admin/build-json', label: t('nav.buildJson'), icon: FilePlus2 },
+                { to: '/admin/upload-package', label: t('nav.uploadPackage'), icon: Upload },
+                { to: '/admin/billing', label: t('nav.billing'), icon: CreditCard },
+              ]
+            : []),
+          ...(user?.role === 'officer' || user?.role === 'tenant_admin'
+            ? [{ to: '/inbox', label: t('nav.inbox'), icon: CheckSquare }]
+            : []),
+          { to: '/forms', label: t('nav.forms'), icon: FileText },
+          { to: '/submissions', label: t('nav.submissions'), icon: Inbox },
+        ];
 
   const activeNav = navItems.find((item) => location.pathname.startsWith(item.to));
 

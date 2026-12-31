@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   Inject,
@@ -85,7 +86,6 @@ export class AuthController {
       .selectFrom('tenants')
       .select(['id', 'code', 'status'])
       .where('code', '=', tenantCode)
-      .where('status', '=', 'active')
       .executeTakeFirst();
 
     if (!tenant) {
@@ -109,6 +109,14 @@ export class AuthController {
       throw new UnauthorizedException({
         code: 'E_INVALID_CREDENTIALS',
         message: 'Invalid email or password',
+      });
+    }
+
+    if (tenant.status === 'suspended' && membership.role !== 'super_admin') {
+      throw new ForbiddenException({
+        code: 'E_TENANT_SUSPENDED',
+        message:
+          'This organisation account is currently suspended. Please contact FormFlow support.',
       });
     }
 
@@ -185,6 +193,21 @@ export class AuthController {
       throw new UnauthorizedException({
         code: 'E_REFRESH_INVALID',
         message: 'Membership inactive',
+      });
+    }
+
+    const tenant = await this.db
+      .selectFrom('tenants')
+      .select(['status'])
+      .where('id', '=', membership.tenant_id)
+      .executeTakeFirst();
+
+    if (tenant?.status === 'suspended' && membership.role !== 'super_admin') {
+      res.clearCookie(REFRESH_COOKIE, { path: '/api/v1/auth' });
+      throw new ForbiddenException({
+        code: 'E_TENANT_SUSPENDED',
+        message:
+          'This organisation account is currently suspended. Please contact FormFlow support.',
       });
     }
 
