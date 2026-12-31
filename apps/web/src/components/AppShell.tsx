@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { CheckSquare, FileCode2, FilePlus2, FileText, Inbox, LayoutGrid, LogOut, Upload } from 'lucide-react';
+import { CheckSquare, CreditCard, FileCode2, FilePlus2, FileText, Inbox, LayoutGrid, LogOut, Palette, Shield, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { useBranding } from '../branding/BrandingContext';
 
 const UI_LANGUAGES = [
   { code: 'en', label: 'EN' },
@@ -13,8 +14,12 @@ const UI_LANGUAGES = [
 export function AppShell({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
+  const { branding } = useBranding();
   const location = useLocation();
   const [fontScale, setFontScale] = useState<'sm' | 'base' | 'lg'>('base');
+
+  const hasCustomLogo = Boolean(branding?.customBrandingEnabled && branding?.logoUrl);
+  const orgDisplayName = branding?.customBrandingEnabled ? branding.displayName : null;
 
   useEffect(() => {
     document.documentElement.lang = i18n.language || 'en';
@@ -23,21 +28,26 @@ export function AppShell({ children }: { children: ReactNode }) {
   const scaleClass =
     fontScale === 'sm' ? 'text-sm' : fontScale === 'lg' ? 'text-lg' : 'text-base';
 
-  const navItems = [
-    ...(user?.role === 'tenant_admin'
-      ? [
-          { to: '/hub', label: t('nav.schemaHub'), icon: FileCode2 },
-          { to: '/studio', label: t('nav.studio'), icon: LayoutGrid },
-          { to: '/admin/build-json', label: t('nav.buildJson'), icon: FilePlus2 },
-          { to: '/admin/upload-package', label: t('nav.uploadPackage'), icon: Upload },
-        ]
-      : []),
-    ...(user?.role === 'officer' || user?.role === 'tenant_admin'
-      ? [{ to: '/inbox', label: t('nav.inbox'), icon: CheckSquare }]
-      : []),
-    { to: '/forms', label: t('nav.forms'), icon: FileText },
-    { to: '/submissions', label: t('nav.submissions'), icon: Inbox },
-  ];
+  const navItems =
+    user?.role === 'super_admin'
+      ? [{ to: '/super-admin', label: t('nav.superAdmin'), icon: Shield }]
+      : [
+          ...(user?.role === 'tenant_admin'
+            ? [
+                { to: '/hub', label: t('nav.schemaHub'), icon: FileCode2 },
+                { to: '/studio', label: t('nav.studio'), icon: LayoutGrid },
+                { to: '/admin/build-json', label: t('nav.buildJson'), icon: FilePlus2 },
+                { to: '/admin/upload-package', label: t('nav.uploadPackage'), icon: Upload },
+                { to: '/admin/billing', label: t('nav.billing'), icon: CreditCard },
+                { to: '/admin/branding', label: t('nav.branding'), icon: Palette },
+              ]
+            : []),
+          ...(user?.role === 'officer' || user?.role === 'tenant_admin'
+            ? [{ to: '/inbox', label: t('nav.inbox'), icon: CheckSquare }]
+            : []),
+          { to: '/forms', label: t('nav.forms'), icon: FileText },
+          { to: '/submissions', label: t('nav.submissions'), icon: Inbox },
+        ];
 
   const activeNav = navItems.find((item) => location.pathname.startsWith(item.to));
 
@@ -53,12 +63,25 @@ export function AppShell({ children }: { children: ReactNode }) {
       {user ? (
         <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-[#D5DBEC] bg-white md:flex">
           <div>
-            <div className="flex items-center justify-center overflow-hidden border-b border-[#D5DBEC] px-4 py-3">
-              <img
-                src="/formflowlogo.png"
-                alt="FormFlow"
-                className="mx-auto h-24 w-auto max-w-full scale-110 object-contain"
-              />
+            <div className="flex flex-col items-center justify-center overflow-hidden border-b border-[#D5DBEC] px-4 py-3 text-center">
+              {hasCustomLogo ? (
+                <>
+                  <img
+                    src={branding!.logoUrl!}
+                    alt={orgDisplayName ?? 'Organisation logo'}
+                    className="mx-auto h-14 w-auto max-w-full rounded-lg object-contain"
+                  />
+                  <span className="mt-2 truncate text-sm font-bold text-[#151A33]">
+                    {orgDisplayName}
+                  </span>
+                </>
+              ) : (
+                <img
+                  src="/formflowlogo.png"
+                  alt="FormFlow"
+                  className="mx-auto h-24 w-auto max-w-full scale-110 object-contain"
+                />
+              )}
             </div>
 
             <nav aria-label="Primary" className="p-3">
@@ -104,6 +127,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t('app.logout')}</span>
             </button>
+            <div className="mt-2 text-center text-[11px] text-[#626C8C]">
+              {branding?.footerText || t('branding.poweredBy')}
+            </div>
           </div>
         </aside>
       ) : null}

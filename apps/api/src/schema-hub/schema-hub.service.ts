@@ -9,6 +9,7 @@ import {
 import { verifyWorkflowDefinition } from '@formflow/workflow-verifier';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { appendAuditEventInTx } from '../audit/audit-writer';
+import { checkFormPublishQuotaInTx } from '../billing/quota.helper';
 import { withTenantContext } from '../db/tenant-context';
 import type { Database } from '../db/types';
 import type { AccessTokenClaims } from '../auth/jwt-token.service';
@@ -174,6 +175,12 @@ export class SchemaHubService {
 
       const plan = compiled.plan;
       const nextVersion = existing ? existing.latestVersion + 1 : plan.ir.version;
+
+      // Subscription plan quota check (max_forms for new form codes & max_approval_levels)
+      await checkFormPublishQuotaInTx(trx, tenantId, {
+        isNewFormCode: !existing,
+        workflowLevelsCount: plan.ir.workflow?.levels?.length ?? 0,
+      });
 
       // Workflow publish gate: verify sequential levels and active officer assignee pools
       if (plan.ir.workflow) {

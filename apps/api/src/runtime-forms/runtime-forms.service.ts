@@ -20,6 +20,7 @@ import Ajv, { type ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { appendAuditEventInTx } from '../audit/audit-writer';
+import { checkMonthlySubmissionQuotaInTx } from '../billing/quota.helper';
 import type { AccessTokenClaims } from '../auth/jwt-token.service';
 import { AttachmentsService } from '../attachments/attachments.service';
 import { DatasourcesService } from '../datasources/datasources.service';
@@ -353,6 +354,9 @@ export class RuntimeFormsService {
       if (!def) {
         throw new NotFoundException({ code: 'E_NOT_FOUND', message: 'Form not found' });
       }
+
+      // Subscription plan monthly submission quota check
+      await checkMonthlySubmissionQuotaInTx(trx, tenantId);
 
       const ver = await trx
         .selectFrom('form_versions')

@@ -6,7 +6,9 @@ export type AuthAction =
   | 'submission:create'
   | 'submission:read'
   | 'task:act'
-  | 'audit:verify';
+  | 'audit:verify'
+  | 'billing:manage'
+  | 'platform:manage';
 
 export interface PolicyActor {
   actorId: string;
@@ -28,8 +30,11 @@ export function authorizeAction(
   resource?: PolicyResourceContext,
 ): boolean {
   switch (action) {
+    case 'platform:manage':
+      return actor.role === 'super_admin';
     case 'form:publish':
     case 'audit:verify':
+    case 'billing:manage':
       return actor.role === 'tenant_admin';
     case 'form:read':
       return true;

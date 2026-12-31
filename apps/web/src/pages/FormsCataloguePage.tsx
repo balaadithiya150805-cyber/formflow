@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { useBranding } from '../branding/BrandingContext';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateView';
 import { apiFetch } from '../lib/api';
 
@@ -13,16 +14,53 @@ interface CatalogueItem {
 
 export function FormsCataloguePage() {
   const { t } = useTranslation();
+  const { branding } = useBranding();
   const query = useQuery({
     queryKey: ['forms'],
     queryFn: () => apiFetch<{ items: CatalogueItem[] }>('/api/v1/forms'),
   });
 
+  const showHero = Boolean(
+    branding?.customBrandingEnabled && (branding.bannerUrl || branding.tagline),
+  );
+
   return (
     <div className="space-y-5">
-      <h1 className="border-b border-[#D5DBEC] pb-3 text-[22px] font-semibold tracking-tight text-[#151A33]">
-        {t('forms.catalogueHeading')}
-      </h1>
+      {showHero && branding ? (
+        <section
+          aria-label={branding.displayName}
+          className="relative overflow-hidden rounded-xl border border-[#D5DBEC] p-6 sm:p-8"
+          style={{
+            backgroundColor: branding.primaryColor || '#5B3FD6',
+            backgroundImage: branding.bannerUrl ? `url(${branding.bannerUrl})` : undefined,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+          }}
+        >
+          <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/55 to-black/25" />
+          <div className="relative z-10 flex flex-wrap items-center gap-4 text-white">
+            {branding.logoUrl ? (
+              <img
+                src={branding.logoUrl}
+                alt={branding.displayName}
+                className="h-14 w-14 rounded-xl border border-white/30 bg-white object-contain p-1.5"
+              />
+            ) : null}
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-white">
+                {branding.displayName}
+              </h1>
+              {branding.tagline ? (
+                <p className="mt-1 text-sm text-white/90">{branding.tagline}</p>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      ) : (
+        <h1 className="border-b border-[#D5DBEC] pb-3 text-[22px] font-semibold tracking-tight text-[#151A33]">
+          {t('forms.catalogueHeading')}
+        </h1>
+      )}
 
       {query.isLoading ? <LoadingState /> : null}
       {query.error ? (

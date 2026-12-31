@@ -1,4 +1,5 @@
 export const PLATFORM_ROLES = [
+  'super_admin',
   'platform_admin',
   'tenant_admin',
   'officer',

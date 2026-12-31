@@ -12,6 +12,10 @@ import { AuthController, AUTH_TOKENS } from './auth/auth.controller';
 import { AuthGuard } from './auth/auth.guard';
 import { JwtTokenService } from './auth/jwt-token.service';
 import { RefreshTokenService } from './auth/refresh-token.service';
+import { BillingController } from './billing/billing.controller';
+import { BillingService } from './billing/billing.service';
+import { BrandingController } from './branding/branding.controller';
+import { BrandingService } from './branding/branding.service';
 import { DatasourcesController } from './datasources/datasources.controller';
 import { DatasourcesService } from './datasources/datasources.service';
 import { RedisCacheService } from './datasources/redis-cache.service';
@@ -23,6 +27,8 @@ import { SchemaHubController } from './schema-hub/schema-hub.controller';
 import { SCHEMA_HUB_TOKENS, SchemaHubService } from './schema-hub/schema-hub.service';
 import { FormStudioController } from './studio/studio.controller';
 import { FormStudioService } from './studio/studio.service';
+import { SuperAdminController } from './super-admin/super-admin.controller';
+import { SuperAdminService } from './super-admin/super-admin.service';
 import { WorkflowController } from './workflow/workflow.controller';
 import { WorkflowService } from './workflow/workflow.service';
 
@@ -71,6 +77,9 @@ function getJwtConfig() {
     FormStudioController,
     AttachmentsController,
     DatasourcesController,
+    BillingController,
+    BrandingController,
+    SuperAdminController,
   ],
   providers: [
     {
@@ -120,6 +129,9 @@ function getJwtConfig() {
     AttachmentsService,
     RedisCacheService,
     DatasourcesService,
+    BillingService,
+    BrandingService,
+    SuperAdminService,
   ],
 })
 export class AppModule {}

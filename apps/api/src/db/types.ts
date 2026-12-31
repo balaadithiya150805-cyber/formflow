@@ -240,6 +240,89 @@ export interface DatasourceDefinitionsTable {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export type PlanCode = 'starter' | 'growth' | 'enterprise';
+export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'cancelled';
+export type BillingCycle = 'monthly' | 'annual';
+export type PaymentMethod = 'simulated_upi' | 'simulated_card' | 'free_tier' | 'manual_override';
+export type ServiceRequestType =
+  | 'custom_form_digitization'
+  | 'workflow_setup'
+  | 'private_deployment'
+  | 'training';
+export type ServiceRequestStatus = 'submitted' | 'in_review' | 'scheduled' | 'completed';
+
+export interface SubscriptionPlansTable {
+  id: Generated<string>;
+  code: PlanCode;
+  name: string;
+  description: string;
+  price_monthly_inr: number;
+  max_forms: number;
+  max_submissions_per_month: number;
+  max_approval_levels: number;
+  custom_branding_enabled: boolean;
+  priority_support: boolean;
+  is_active: boolean;
+  created_at: Generated<Timestamp>;
+}
+
+export interface TenantSubscriptionsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  plan_id: string;
+  status: SubscriptionStatus;
+  billing_cycle: BillingCycle;
+  current_period_start: ColumnType<Date, Date | string | undefined, Date | string>;
+  current_period_end: ColumnType<Date, Date | string, Date | string>;
+  created_at: Generated<Timestamp>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
+export interface SubscriptionInvoicesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  subscription_id: string;
+  invoice_number: string;
+  plan_code: string;
+  plan_name: string;
+  amount_inr: number;
+  currency: string;
+  status: 'paid' | 'pending';
+  payment_method: PaymentMethod;
+  payment_reference: string;
+  issued_at: Generated<Timestamp>;
+}
+
+export interface ServiceRequestsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  requested_by_user_id: string;
+  service_type: ServiceRequestType;
+  title: string;
+  details: string;
+  status: ServiceRequestStatus;
+  admin_notes: string | null;
+  created_at: Generated<Timestamp>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
+export interface TenantBrandingTable {
+  id: Generated<string>;
+  tenant_id: string;
+  display_name: string | null;
+  tagline: string | null;
+  primary_color: Generated<string>;
+  footer_text: string | null;
+  logo_object_key: string | null;
+  logo_mime_type: string | null;
+  banner_object_key: string | null;
+  banner_mime_type: string | null;
+  login_cover_object_key: string | null;
+  login_cover_mime_type: string | null;
+  created_at: Generated<Timestamp>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface Database {
   tenants: TenantsTable;
   identities: IdentitiesTable;
@@ -261,4 +344,9 @@ export interface Database {
   form_drafts: FormDraftsTable;
   submission_attachments: SubmissionAttachmentsTable;
   datasource_definitions: DatasourceDefinitionsTable;
+  subscription_plans: SubscriptionPlansTable;
+  tenant_subscriptions: TenantSubscriptionsTable;
+  subscription_invoices: SubscriptionInvoicesTable;
+  service_requests: ServiceRequestsTable;
+  tenant_branding: TenantBrandingTable;
 }
