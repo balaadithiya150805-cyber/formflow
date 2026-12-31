@@ -1,5 +1,5 @@
-import { AlertCircle, CheckCircle2, FileArchive, Upload } from 'lucide-react';
-import { useState, type ChangeEvent } from 'react';
+import { AlertCircle, CheckCircle2, FileArchive, Upload, X } from 'lucide-react';
+import { useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { StyledRjsfForm } from '../components/RjsfTheme';
@@ -25,6 +25,11 @@ export function UploadPackagePage() {
   const { t } = useTranslation();
 
   const [fileName, setFileName] = useState<string | null>(null);
+  const [fileSize, setFileSize] = useState<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragDepthRef = useRef(0);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [bundle, setBundle] = useState<GeneratedPackageFiles | null>(null);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [previewData, setPreviewData] = useState<Record<string, unknown>>({});
@@ -37,25 +42,38 @@ export function UploadPackagePage() {
     code: string;
   } | null>(null);
 
+  const clearFileInput = () => {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   const reset = () => {
     setFileName(null);
+    setFileSize(null);
     setBundle(null);
     setIssues([]);
     setPreviewData({});
     setApiError(null);
     setSuccessInfo(null);
+    clearFileInput();
   };
 
-  const handleFileSelected = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const formatFileSize = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  };
 
+  const handleFile = async (file: File) => {
     setFileName(file.name);
+    setFileSize(file.size);
     setApiError(null);
     setSuccessInfo(null);
     setPreviewData({});
 
-    if (file.name.toLowerCase().endsWith('.zip')) {
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith('.zip')) {
       const buffer = new Uint8Array(await file.arrayBuffer());
       const res = parsePackageZip(buffer);
       if (res.ok) {
@@ -65,10 +83,11 @@ export function UploadPackagePage() {
         setBundle(null);
         setIssues(res.issues);
       }
+      clearFileInput();
       return;
     }
 
-    if (file.name.toLowerCase().endsWith('.json')) {
+    if (lower.endsWith('.json')) {
       const text = await file.text();
       const res = parseStandaloneSchemaJson(text, file.name);
       if (res.ok) {
@@ -78,6 +97,7 @@ export function UploadPackagePage() {
         setBundle(null);
         setIssues(res.issues);
       }
+      clearFileInput();
       return;
     }
 
@@ -85,9 +105,55 @@ export function UploadPackagePage() {
     setIssues([
       {
         file: file.name,
-        message: 'Unsupported file type. Please upload a .zip package or a .json schema file.',
+        message: t('uploadPackage.unsupportedType'),
       },
     ]);
+    clearFileInput();
+  };
+
+  const handleFileSelected = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    await handleFile(file);
+  };
+
+  const handleDragEnter = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current += 1;
+    setIsDragging(true);
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDragging(false);
+    }
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDragging(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) {
+      void handleFile(file);
+    }
+  };
+
+  const handleZoneKeyDown = (event: KeyboardEvent<HTMLLabelElement>) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      fileInputRef.current?.click();
+    }
   };
 
   const handlePublish = async () => {
@@ -176,45 +242,83 @@ export function UploadPackagePage() {
         <p className="mt-1 text-sm text-[#4A5473]">{t('uploadPackage.subheading')}</p>
       </div>
 
-      {/* Upload Card */}
-      <section className="rounded-xl border border-dashed border-[#5B3FD6]/50 bg-white p-8 text-center shadow-sm">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#ECE9FF] text-[#5B3FD6]">
-          <FileArchive className="h-6 w-6" aria-hidden="true" />
-        </div>
-        <h2 className="text-base font-semibold text-[#151A33]">
-          {t('uploadPackage.dropTitle')}
-        </h2>
-        <p className="mx-auto mt-1 max-w-xl text-xs text-[#626C8C]">
-          {t('uploadPackage.dropHint')}
-        </p>
+      {/* Upload Dropzone Card */}
+      <section className="rounded-xl border border-[#D5DBEC] bg-white p-6 shadow-sm">
+        <div
+          data-testid="package-dropzone"
+          onDragEnter={handleDragEnter}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={`rounded-xl border-2 border-dashed p-8 text-center transition-colors ${
+            isDragging
+              ? 'border-[#5B3FD6] bg-[#F3F0FF]'
+              : 'border-[#C7D0E6] bg-[#FAFBFD] hover:border-[#5B3FD6]'
+          }`}
+        >
+          <input
+            ref={fileInputRef}
+            id="package-file-input"
+            type="file"
+            accept=".zip,.json,application/zip,application/json"
+            onChange={(e) => void handleFileSelected(e)}
+            className="sr-only"
+          />
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
           <label
             htmlFor="package-file-input"
-            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-[#5B3FD6] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#3B23A8] focus-within:ring-2 focus-within:ring-[#5B3FD6]/30"
+            tabIndex={0}
+            onKeyDown={handleZoneKeyDown}
+            className="flex cursor-pointer flex-col items-center rounded-lg focus:outline-none focus:ring-2 focus:ring-[#5B3FD6]/30"
           >
-            <Upload className="h-4 w-4" aria-hidden="true" />
-            <span>{t('uploadPackage.chooseFile')}</span>
-            <input
-              id="package-file-input"
-              type="file"
-              accept=".zip,.json,application/zip,application/json"
-              onChange={(e) => void handleFileSelected(e)}
-              className="sr-only"
-            />
+            <span
+              className={`mb-3 flex h-12 w-12 items-center justify-center rounded-full transition-colors ${
+                isDragging ? 'bg-[#5B3FD6] text-white' : 'bg-[#ECE9FF] text-[#5B3FD6]'
+              }`}
+            >
+              {fileName && !isDragging ? (
+                <FileArchive className="h-6 w-6" aria-hidden="true" />
+              ) : (
+                <Upload className="h-6 w-6" aria-hidden="true" />
+              )}
+            </span>
+
+            <span className="text-base font-semibold text-[#151A33]">
+              {isDragging ? t('uploadPackage.dropActive') : t('uploadPackage.dropIdle')}
+            </span>
+
+            <span className="mt-1 text-sm font-semibold text-[#5B3FD6] underline underline-offset-2">
+              {t('uploadPackage.orClickToBrowse')}
+            </span>
+
+            <span className="mt-2 max-w-xl text-xs text-[#626C8C]">
+              {t('uploadPackage.dropHint')}
+            </span>
           </label>
-          {fileName ? (
+        </div>
+
+        {fileName ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#D5DBEC] bg-[#F5F5FC] px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <FileArchive className="h-4 w-4 shrink-0 text-[#5B3FD6]" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="truncate font-mono text-xs font-semibold text-[#151A33]">
+                  {fileName}
+                </p>
+                {fileSize !== null ? (
+                  <p className="text-[11px] text-[#626C8C]">{formatFileSize(fileSize)}</p>
+                ) : null}
+              </div>
+            </div>
             <button
               type="button"
               onClick={reset}
-              className="inline-flex h-10 items-center rounded-lg border border-[#D5DBEC] bg-white px-4 text-sm font-semibold text-[#4A5473] hover:bg-[#F5F5FC]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#D5DBEC] bg-white px-3 text-xs font-semibold text-[#4A5473] transition-colors hover:bg-[#ECE9FF] hover:text-[#3B23A8] focus:outline-none focus:ring-2 focus:ring-[#5B3FD6]/25"
             >
-              {t('uploadPackage.resetBtn')}
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('uploadPackage.resetBtn')}</span>
             </button>
-          ) : null}
-        </div>
-        {fileName ? (
-          <p className="mt-3 font-mono text-xs text-[#4A5473]">{fileName}</p>
+          </div>
         ) : null}
       </section>
 

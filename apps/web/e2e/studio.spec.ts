@@ -46,8 +46,11 @@ test('Sector 2 Form Studio E2E: build -> reorder -> Live Preview -> Translations
   await page.getByRole('tab', { name: /Translations/i }).click();
   await expect(page.getByText(/EN: 3\/3/)).toBeVisible();
 
-  // Workflow tab active-officer badge
+  // Workflow tab active-officer badge (bind Level 1 -> L1_OFFICER, Level 2 -> L2_OFFICER)
   await page.getByRole('tab', { name: /Workflow/i }).click();
+  const desigSelects = page.getByLabel(/Designation/i);
+  await desigSelects.nth(0).selectOption('L1_OFFICER');
+  await desigSelects.nth(1).selectOption('L2_OFFICER');
   await expect(page.getByText(/1 active officer\(s\)/i).first()).toBeVisible();
 
   // Dry-run preview -> Data Model & Changes tabs

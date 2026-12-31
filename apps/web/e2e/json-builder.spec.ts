@@ -52,6 +52,10 @@ test('Admin Build a form -> ZIP download -> Upload package -> Publish -> Applica
   await page.getByLabel('Choice 1').fill('Daily');
   await page.getByLabel('Choice 2').fill('Monthly');
 
+  // Approval level: verify Who approves dropdown adds removable chip (L1–L5 Officer)
+  await page.getByLabel('Who approves').first().selectOption('L2_OFFICER');
+  await expect(page.getByRole('button', { name: /Remove .*L2_OFFICER/i })).toBeVisible();
+
   // Make the JSON & verify 4 files render
   await page.getByRole('button', { name: /Make the JSON/i }).click();
   await expect(page.getByText('manifest.json', { exact: true })).toBeVisible();
@@ -73,14 +77,17 @@ test('Admin Build a form -> ZIP download -> Upload package -> Publish -> Applica
   const zipPath = testInfo.outputPath(download.suggestedFilename());
   await download.saveAs(zipPath);
 
-  // 2. Navigate to Upload package, upload ZIP, preview & publish
+  // 2. Navigate to Upload package, verify drag-and-drop dropzone, upload ZIP, preview & publish
   await page.getByRole('link', { name: /Upload package/i }).click();
   await expect(page).toHaveURL(/\/admin\/upload-package/);
+  await expect(page.getByTestId('package-dropzone')).toBeVisible();
+  await expect(page.getByText(/Drag and drop your \.zip package/i)).toBeVisible();
   await assertAccessible(page);
 
   await page.locator('#package-file-input').setInputFiles(zipPath);
   await expect(page.getByText(formName)).toBeVisible();
   await expect(page.getByText(formCode, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Remove \/ Upload another file/i })).toBeVisible();
   await assertAccessible(page);
 
   await page.getByRole('button', { name: /Create & Publish Form/i }).click();

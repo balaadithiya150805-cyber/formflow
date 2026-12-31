@@ -38,8 +38,8 @@ const SAMPLE_PACKAGE = JSON.stringify(
     },
     workflow: {
       levels: [
-        { level: 1, name: 'Clerk Verification', designationCode: 'CLERK' },
-        { level: 2, name: 'Officer Approval', designationCode: 'TAHSILDAR' },
+        { level: 1, name: 'L1 Verification', designationCode: 'L1_OFFICER' },
+        { level: 2, name: 'L2 Approval', designationCode: 'L2_OFFICER' },
       ],
     },
   },
@@ -398,7 +398,8 @@ export function SchemaHubPage() {
           </div>
         ) : null}
         {formsQuery.data && formsQuery.data.items.length > 0 ? (
-          <table className="w-full border-collapse border border-border text-left text-sm">
+          <div className="overflow-x-auto" tabIndex={0}>
+            <table className="w-full border-collapse border border-border text-left text-sm">
             <thead>
               <tr className="border-b border-border bg-surface text-xs">
                 <th className="p-2">{t('hub.colFormCode')}</th>
@@ -446,6 +447,7 @@ export function SchemaHubPage() {
               ))}
             </tbody>
           </table>
+          </div>
         ) : null}
       </section>
 

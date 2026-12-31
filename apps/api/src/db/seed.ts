@@ -44,8 +44,11 @@ async function seed(): Promise<void> {
 
       const desigRes = await pool.query<{ id: string; code: string }>(
         `INSERT INTO designations (tenant_id, code, name) VALUES
-           ($1, 'CLERK', 'Section Clerk'),
-           ($1, 'TAHSILDAR', 'Reviewing Officer')
+           ($1, 'L1_OFFICER', 'L1 Officer'),
+           ($1, 'L2_OFFICER', 'L2 Officer'),
+           ($1, 'L3_OFFICER', 'L3 Officer'),
+           ($1, 'L4_OFFICER', 'L4 Officer'),
+           ($1, 'L5_OFFICER', 'L5 Officer')
          ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name
          RETURNING id, code`,
         [tenantId],
@@ -54,8 +57,11 @@ async function seed(): Promise<void> {
 
       const users = [
         { email: `admin@${t.code}.gov.example`, name: `${t.code} Admin`, role: 'tenant_admin', desig: null },
-        { email: `clerk@${t.code}.gov.example`, name: `${t.code} Clerk (L1)`, role: 'officer', desig: 'CLERK' },
-        { email: `tahsildar@${t.code}.gov.example`, name: `${t.code} Tahsildar (L2)`, role: 'officer', desig: 'TAHSILDAR' },
+        { email: `clerk@${t.code}.gov.example`, name: `${t.code} L1 Officer`, role: 'officer', desig: 'L1_OFFICER' },
+        { email: `tahsildar@${t.code}.gov.example`, name: `${t.code} L2 Officer`, role: 'officer', desig: 'L2_OFFICER' },
+        { email: `l3@${t.code}.gov.example`, name: `${t.code} L3 Officer`, role: 'officer', desig: 'L3_OFFICER' },
+        { email: `l4@${t.code}.gov.example`, name: `${t.code} L4 Officer`, role: 'officer', desig: 'L4_OFFICER' },
+        { email: `l5@${t.code}.gov.example`, name: `${t.code} L5 Officer`, role: 'officer', desig: 'L5_OFFICER' },
         { email: `applicant@${t.code}.gov.example`, name: `${t.code} Applicant`, role: 'applicant', desig: null },
       ];
 
@@ -70,13 +76,32 @@ async function seed(): Promise<void> {
         const identityId = idRes.rows[0]!.id;
         const desigId = u.desig ? (desigMap.get(u.desig) ?? null) : null;
 
-        await pool.query(
-          `INSERT INTO memberships (tenant_id, identity_id, role, department_id, designation_id)
-           VALUES ($1, $2, $3, $4, $5)
-           ON CONFLICT DO NOTHING`,
-          [tenantId, identityId, u.role, deptId, desigId],
+        const existingMembership = await pool.query<{ id: string }>(
+          `SELECT id FROM memberships WHERE tenant_id = $1 AND identity_id = $2 LIMIT 1`,
+          [tenantId, identityId],
         );
+        if (existingMembership.rows.length > 0) {
+          await pool.query(
+            `UPDATE memberships
+             SET role = $1, department_id = $2, designation_id = $3
+             WHERE id = $4`,
+            [u.role, deptId, desigId, existingMembership.rows[0]!.id],
+          );
+        } else {
+          await pool.query(
+            `INSERT INTO memberships (tenant_id, identity_id, role, department_id, designation_id)
+             VALUES ($1, $2, $3, $4, $5)`,
+            [tenantId, identityId, u.role, deptId, desigId],
+          );
+        }
       }
+
+      // Remove legacy government-specific designations after reassigning memberships
+      await pool.query(
+        `DELETE FROM designations
+         WHERE tenant_id = $1 AND code IN ('CLERK', 'TAHSILDAR')`,
+        [tenantId],
+      );
     }
 
     console.log('Dev seed complete (tenants: alpha, beta; password: DemoUser!2026)');

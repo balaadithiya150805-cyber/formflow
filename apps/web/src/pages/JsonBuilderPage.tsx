@@ -40,9 +40,14 @@ interface OrgDirectoryResponse {
 }
 
 const FALLBACK_DESIGNATIONS = [
-  { id: 'fallback-clerk', code: 'CLERK', name: 'Section Clerk (L1)' },
-  { id: 'fallback-tahsildar', code: 'TAHSILDAR', name: 'Reviewing Officer (L2)' },
+  { id: 'fallback-l1', code: 'L1_OFFICER', name: 'L1 Officer' },
+  { id: 'fallback-l2', code: 'L2_OFFICER', name: 'L2 Officer' },
+  { id: 'fallback-l3', code: 'L3_OFFICER', name: 'L3 Officer' },
+  { id: 'fallback-l4', code: 'L4_OFFICER', name: 'L4 Officer' },
+  { id: 'fallback-l5', code: 'L5_OFFICER', name: 'L5 Officer' },
 ];
+
+const STANDARD_DESIGNATION_CODES = new Set(FALLBACK_DESIGNATIONS.map((d) => d.code));
 
 let uidCounter = 1;
 function nextUid(prefix: string): string {
@@ -70,7 +75,7 @@ function createEmptyLevel(defaultCode: string, index: number): BuilderApprovalLe
   return {
     id: nextUid('lvl'),
     name: index === 1 ? 'Only check' : `Approval level ${index}`,
-    designationCodes: defaultCode ? [defaultCode] : ['CLERK'],
+    designationCodes: defaultCode ? [defaultCode] : ['L1_OFFICER'],
     condition: 'always',
     dueDays: '',
   };
@@ -88,7 +93,7 @@ export function JsonBuilderPage() {
   const [designations, setDesignations] = useState(FALLBACK_DESIGNATIONS);
   const [officerCounts, setOfficerCounts] = useState<Record<string, number>>({});
   const [levels, setLevels] = useState<BuilderApprovalLevel[]>([
-    createEmptyLevel('CLERK', 1),
+    createEmptyLevel('L1_OFFICER', 1),
   ]);
 
   const [generated, setGenerated] = useState<GeneratedPackageFiles | null>(null);
@@ -102,8 +107,11 @@ export function JsonBuilderPage() {
     apiFetch<OrgDirectoryResponse>('/api/v1/studio/org-directory')
       .then((res) => {
         if (!active) return;
-        if (res.designations && res.designations.length > 0) {
-          setDesignations(res.designations);
+        const standard = (res.designations ?? []).filter((d) =>
+          STANDARD_DESIGNATION_CODES.has(d.code),
+        );
+        if (standard.length > 0) {
+          setDesignations(standard);
           setOfficerCounts(res.officerCountsByDesignation ?? {});
         }
       })
@@ -186,15 +194,21 @@ export function JsonBuilderPage() {
     setLevels((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   };
 
-  const toggleLevelDesignation = (levelId: string, code: string) => {
+  const addLevelDesignation = (levelId: string, code: string) => {
+    if (!code) return;
+    setLevels((prev) =>
+      prev.map((l) => {
+        if (l.id !== levelId || l.designationCodes.includes(code)) return l;
+        return { ...l, designationCodes: [...l.designationCodes, code] };
+      }),
+    );
+  };
+
+  const removeLevelDesignation = (levelId: string, code: string) => {
     setLevels((prev) =>
       prev.map((l) => {
         if (l.id !== levelId) return l;
-        const has = l.designationCodes.includes(code);
-        const next = has
-          ? l.designationCodes.filter((c) => c !== code)
-          : [...l.designationCodes, code];
-        return { ...l, designationCodes: next };
+        return { ...l, designationCodes: l.designationCodes.filter((c) => c !== code) };
       }),
     );
   };
@@ -693,34 +707,56 @@ export function JsonBuilderPage() {
                   />
                 </div>
 
-                <fieldset className="sm:col-span-2">
-                  <legend className="mb-1.5 text-xs font-semibold text-[#151A33]">
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor={`${level.id}-approvers`}
+                    className="mb-1 block text-xs font-semibold text-[#151A33]"
+                  >
                     {t('jsonBuilder.whoApproves')}
-                  </legend>
-                  <div className="flex flex-wrap gap-3">
+                  </label>
+                  <select
+                    id={`${level.id}-approvers`}
+                    value=""
+                    onChange={(e) => addLevelDesignation(level.id, e.target.value)}
+                    className="w-full rounded-lg border border-[#D5DBEC] bg-white px-3 py-2 text-sm text-[#151A33] focus:border-[#5B3FD6] focus:outline-none focus:ring-2 focus:ring-[#5B3FD6]/25"
+                  >
+                    <option value="">{t('jsonBuilder.selectApprover')}</option>
                     {designations.map((desig) => {
-                      const checked = level.designationCodes.includes(desig.code);
+                      const selected = level.designationCodes.includes(desig.code);
                       const count = officerCounts[desig.code];
                       return (
-                        <label
-                          key={`${level.id}-${desig.code}`}
-                          className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#D5DBEC] bg-white px-3 py-1.5 text-xs font-medium text-[#151A33] hover:bg-[#F5F5FC]"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleLevelDesignation(level.id, desig.code)}
-                            className="h-4 w-4 rounded border-[#D5DBEC] accent-[#5B3FD6]"
-                          />
-                          <span>
-                            {desig.name} ({desig.code})
-                            {typeof count === 'number' ? ` · ${count}` : ''}
-                          </span>
-                        </label>
+                        <option key={desig.code} value={desig.code} disabled={selected}>
+                          {desig.name} ({desig.code})
+                          {typeof count === 'number' ? ` · ${count}` : ''}
+                        </option>
                       );
                     })}
-                  </div>
-                </fieldset>
+                  </select>
+                  {level.designationCodes.length > 0 ? (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {level.designationCodes.map((code) => {
+                        const desig = designations.find((d) => d.code === code);
+                        const label = desig ? `${desig.name} (${desig.code})` : code;
+                        return (
+                          <span
+                            key={code}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#5B3FD6]/30 bg-[#ECE9FF] px-3 py-1 text-xs font-semibold text-[#3B23A8]"
+                          >
+                            <span>{label}</span>
+                            <button
+                              type="button"
+                              onClick={() => removeLevelDesignation(level.id, code)}
+                              aria-label={t('jsonBuilder.removeApprover', { name: label })}
+                              className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[#3B23A8] transition-colors hover:bg-[#5B3FD6]/15 focus:outline-none focus:ring-2 focus:ring-[#5B3FD6]/30"
+                            >
+                              <X className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
 
                 <div>
                   <label
@@ -776,7 +812,7 @@ export function JsonBuilderPage() {
           onClick={() =>
             setLevels((prev) => [
               ...prev,
-              createEmptyLevel(designations[0]?.code ?? 'CLERK', prev.length + 1),
+              createEmptyLevel(designations[0]?.code ?? 'L1_OFFICER', prev.length + 1),
             ])
           }
           className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-[#D5DBEC] bg-white px-4 py-2 text-sm font-semibold text-[#151A33] hover:bg-[#F5F5FC]"

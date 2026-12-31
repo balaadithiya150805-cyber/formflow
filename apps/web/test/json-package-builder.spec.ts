@@ -75,7 +75,7 @@ describe('json-package-builder', () => {
       {
         id: 'l1',
         name: 'L1 Verification',
-        designationCodes: ['CLERK'],
+        designationCodes: ['L1_OFFICER'],
         condition: 'always',
         dueDays: 3,
       },
@@ -110,7 +110,7 @@ describe('json-package-builder', () => {
     expect(props.agree_terms?.type).toBe('boolean');
 
     expect(bundle.workflow.levels).toHaveLength(1);
-    expect(bundle.workflow.levels[0]?.designationCode).toBe('CLERK');
+    expect(bundle.workflow.levels[0]?.designationCode).toBe('L1_OFFICER');
     expect(bundle.workflow.levels[0]?.dueDays).toBe(3);
 
     expect(bundle.labelsEn['form.title']).toBe('Community Hall Booking');
@@ -152,7 +152,7 @@ describe('json-package-builder', () => {
     expect(Object.keys(payload.manifest)).not.toContain('generatedAt');
     expect(Object.keys(payload.workflow.levels[0] ?? {})).not.toContain('dueDays');
     expect(payload.workflow.levels[0]?.level).toBe(1);
-    expect(payload.workflow.levels[0]?.designationCode).toBe('CLERK');
+    expect(payload.workflow.levels[0]?.designationCode).toBe('L1_OFFICER');
   });
 
   it('parses standalone JSON schema files with clean defaults', () => {

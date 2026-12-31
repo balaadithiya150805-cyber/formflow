@@ -258,6 +258,8 @@
     "levelHeading": "अनुमोदन स्तर {{index}}",
     "levelName": "स्तर का नाम",
     "whoApproves": "कौन अनुमोदन करता है",
+    "selectApprover": "-- अनुमोदनकर्ता चुनें --",
+    "removeApprover": "{{name}} को हटाएं",
     "askThisLevel": "इस स्तर से कब पूछें",
     "condAlways": "हर आवेदन के लिए",
     "condHighValue": "उच्च-मूल्य आवेदनों के लिए",
@@ -287,7 +289,11 @@
     "heading": "पैकेज अपलोड करें",
     "subheading": "पूर्वावलोकन और प्रकाशित करने के लिए .zip पैकेज (या एकल .json स्कीमा) अपलोड करें।",
     "dropTitle": "पैकेज फ़ाइल चुनें",
+    "dropIdle": "अपना .zip पैकेज या .json स्कीमा यहाँ खींचकर छोड़ें",
+    "dropActive": "लोड करने के लिए अपनी फ़ाइल यहाँ छोड़ें",
+    "orClickToBrowse": "या ब्राउज़ करने के लिए क्लिक करें",
     "dropHint": "manifest.json, form.schema.json, workflow.json और labels/en.json वाली .zip फ़ाइलें (या .json स्कीमा) स्वीकार की जाती हैं।",
+    "unsupportedType": "असमर्थित फ़ाइल प्रकार। कृपया एक .zip पैकेज या .json स्कीमा फ़ाइल अपलोड करें।",
     "chooseFile": ".zip या .json फ़ाइल चुनें",
     "validationHeading": "पैकेज आयात नहीं किया जा सका",
     "summaryHeading": "पैकेज सारांश",
@@ -302,6 +308,6 @@
     "successDraft": "ड्राफ्ट \"{{name}}\" ({{code}}) सहेजा गया।",
     "viewForms": "फ़ॉर्म सूची खोलें",
     "openInStudio": "फ़ॉर्म स्टूडियो में संपादित करें",
-    "resetBtn": "अन्य फ़ाइल अपलोड करें"
+    "resetBtn": "हटाएं / अन्य फ़ाइल अपलोड करें"
   }
 }

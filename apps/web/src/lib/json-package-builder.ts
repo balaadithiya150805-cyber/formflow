@@ -237,7 +237,7 @@ export function buildPackageFiles(input: BuilderFormInput): GeneratedPackageFile
 
   const levels: PackageWorkflowLevel[] = input.levels.map((lvl, idx) => {
     const primaryDesignation =
-      lvl.designationCodes.find((d) => d.trim().length > 0)?.trim() || 'CLERK';
+      lvl.designationCodes.find((d) => d.trim().length > 0)?.trim() || 'L1_OFFICER';
     const out: PackageWorkflowLevel = {
       level: idx + 1,
       name: lvl.name.trim() || `Level ${idx + 1}`,
@@ -583,7 +583,7 @@ export function parseStandaloneSchemaJson(
         {
           level: 1,
           name: 'Level 1 Review',
-          designationCode: 'CLERK',
+          designationCode: 'L1_OFFICER',
           departmentScope: 'submission_department',
           condition: 'always',
         },

@@ -258,6 +258,8 @@
     "levelHeading": "Approval level {{index}}",
     "levelName": "Level name",
     "whoApproves": "Who approves",
+    "selectApprover": "-- Select an approver --",
+    "removeApprover": "Remove {{name}}",
     "askThisLevel": "Ask this level",
     "condAlways": "For every application",
     "condHighValue": "For high-value applications",
@@ -287,7 +289,11 @@
     "heading": "Upload package",
     "subheading": "Upload a .zip package from Build a form (or a standalone .json schema) to preview and publish it.",
     "dropTitle": "Choose a package file",
+    "dropIdle": "Drag and drop your .zip package or .json schema here",
+    "dropActive": "Drop your file here to load",
+    "orClickToBrowse": "or click to browse",
     "dropHint": "Accepts .zip packages containing manifest.json, form.schema.json, workflow.json, and labels/en.json (or a .json schema).",
+    "unsupportedType": "Unsupported file type. Please upload a .zip package or a .json schema file.",
     "chooseFile": "Select .zip or .json file",
     "validationHeading": "Package could not be imported",
     "summaryHeading": "Package summary",
@@ -302,6 +308,6 @@
     "successDraft": "Draft \"{{name}}\" ({{code}}) was saved.",
     "viewForms": "Open Forms Catalogue",
     "openInStudio": "Edit in Form Studio",
-    "resetBtn": "Upload another file"
+    "resetBtn": "Remove / Upload another file"
   }
 }
