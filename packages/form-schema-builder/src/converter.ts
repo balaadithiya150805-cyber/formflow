@@ -3,6 +3,9 @@ import type {
   LabelBundle,
   SupportedLanguage,
   WorkflowDefinition,
+  WorkflowLevel,
+  XDatasourceHint,
+  XFileHint,
   XMaskHint,
   XRelationHint,
 } from '@formflow/form-package-spec';
@@ -78,6 +81,28 @@ function compileScalarField(
         'x-relation': field.relation ?? { table: 'departments', column: 'id' },
       };
       break;
+    case 'file':
+      schema = {
+        type: 'string',
+        format: 'uuid',
+        'x-file': field.file ?? {
+          accept: ['application/pdf', 'image/png', 'image/jpeg'],
+          maxSizeMb: 5,
+        },
+      };
+      ui['ui:widget'] = 'fileUpload';
+      break;
+    case 'datasource':
+      schema = {
+        type: 'string',
+        'x-datasource': field.datasource ?? {
+          datasourceCode: 'ds01',
+          valueField: 'value',
+          labelField: 'label',
+        },
+      };
+      ui['ui:widget'] = 'datasourceSelect';
+      break;
     case 'text':
     default:
       schema = {
@@ -88,11 +113,45 @@ function compileScalarField(
       break;
   }
 
-  if (field.mask && field.kind !== 'boolean' && field.kind !== 'relation') {
+  if (
+    field.mask &&
+    field.kind !== 'boolean' &&
+    field.kind !== 'relation' &&
+    field.kind !== 'file'
+  ) {
     schema['x-mask'] = field.mask;
   }
 
   return { schema, ui };
+}
+
+export function normalizeWorkflowLevels(levels: readonly WorkflowLevel[]): WorkflowLevel[] {
+  return levels.map((lvl, idx) => ({
+    ...lvl,
+    level: idx + 1,
+  }));
+}
+
+export function reorderWorkflowLevels(
+  levels: readonly WorkflowLevel[],
+  fromIndex: number,
+  toIndex: number,
+): WorkflowLevel[] {
+  if (
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= levels.length ||
+    toIndex >= levels.length ||
+    fromIndex === toIndex
+  ) {
+    return normalizeWorkflowLevels(levels);
+  }
+  const next = [...levels];
+  const [moved] = next.splice(fromIndex, 1);
+  if (moved) {
+    next.splice(toIndex, 0, moved);
+  }
+  return normalizeWorkflowLevels(next);
 }
 
 /**
@@ -171,6 +230,12 @@ export function compileBuilderModelToPackage(
     ...(languages.includes('hi') && model.labels?.hi ? { hi: model.labels.hi } : {}),
   };
 
+  const effectiveWorkflow = workflow ?? model.workflow;
+  const normalizedWorkflow =
+    effectiveWorkflow && effectiveWorkflow.levels.length > 0
+      ? { levels: normalizeWorkflowLevels(effectiveWorkflow.levels) }
+      : undefined;
+
   return {
     manifest: {
       specVersion: '0.1.0',
@@ -187,7 +252,7 @@ export function compileBuilderModelToPackage(
       properties,
     },
     uiSchema,
-    ...(workflow ? { workflow } : {}),
+    ...(normalizedWorkflow ? { workflow: normalizedWorkflow } : {}),
     labels: labelsOut,
   };
 }
@@ -233,6 +298,10 @@ function parseScalarField(
   let kind: BuilderFieldKind = 'text';
   if (node['x-relation']) {
     kind = 'relation';
+  } else if (node['x-file']) {
+    kind = 'file';
+  } else if (node['x-datasource']) {
+    kind = 'datasource';
   } else if (Array.isArray(node.enum)) {
     kind = 'select';
   } else if (node.type === 'integer') {
@@ -266,6 +335,8 @@ function parseScalarField(
     ...(Array.isArray(node.enum) ? { enumValues: node.enum.map(String) } : {}),
     ...(typeof node['x-mask'] === 'string' ? { mask: node['x-mask'] as XMaskHint } : {}),
     ...(node['x-relation'] ? { relation: node['x-relation'] as XRelationHint } : {}),
+    ...(node['x-file'] ? { file: node['x-file'] as XFileHint } : {}),
+    ...(node['x-datasource'] ? { datasource: node['x-datasource'] as XDatasourceHint } : {}),
   };
 }
 
@@ -344,6 +415,23 @@ export function parsePackageToBuilderModel(raw: unknown): ParseBuilderResult {
     }
   }
 
+  const rawWorkflow = pkg.workflow as Record<string, unknown> | undefined;
+  let parsedWorkflow: WorkflowDefinition | undefined;
+  if (rawWorkflow && Array.isArray(rawWorkflow.levels) && rawWorkflow.levels.length > 0) {
+    const levels: WorkflowLevel[] = rawWorkflow.levels
+      .filter((l): l is Record<string, unknown> => typeof l === 'object' && l !== null)
+      .map((l, idx) => ({
+        level: idx + 1,
+        name: typeof l.name === 'string' && l.name.trim() ? l.name : `Level ${idx + 1}`,
+        designationCode: typeof l.designationCode === 'string' ? l.designationCode : 'CLERK',
+        departmentScope:
+          l.departmentScope === 'any_department' ? 'any_department' : 'submission_department',
+      }));
+    if (levels.length > 0) {
+      parsedWorkflow = { levels: normalizeWorkflowLevels(levels) };
+    }
+  }
+
   return {
     ok: true,
     warnings,
@@ -353,6 +441,7 @@ export function parsePackageToBuilderModel(raw: unknown): ParseBuilderResult {
       version: Number(manifest.version ?? 1),
       languages,
       labels: allLabels,
+      ...(parsedWorkflow ? { workflow: parsedWorkflow } : {}),
       fields,
     },
   };

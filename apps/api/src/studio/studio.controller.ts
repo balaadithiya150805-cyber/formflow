@@ -12,7 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { FORM_CODE_REGEX } from '@formflow/form-package-spec';
+import { FORM_CODE_REGEX, workflowSchema } from '@formflow/form-package-spec';
 import { z } from 'zod';
 import {
   AuthGuard,
@@ -30,20 +30,42 @@ const draftBodySchema = z.object({
   labels: z.record(z.string(), z.unknown()).optional(),
 });
 
+const verifyWorkflowBodySchema = z.object({
+  workflow: workflowSchema,
+});
+
 @ApiTags('studio')
 @ApiBearerAuth()
 @UseGuards(AuthGuard, requireAction('form:publish'))
-@Controller('studio/drafts')
+@Controller('studio')
 export class FormStudioController {
   constructor(private readonly studioService: FormStudioService) {}
 
-  @Get()
+  @Get('org-directory')
+  async orgDirectory(@Req() req: AuthenticatedRequest) {
+    return this.studioService.getOrgDirectory(req.user!.tenantId);
+  }
+
+  @Post('workflow/verify')
+  async verifyWorkflow(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    const parsed = verifyWorkflowBodySchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: 'E_VALIDATION',
+        message: 'Invalid workflow payload',
+        details: parsed.error.issues,
+      });
+    }
+    return this.studioService.verifyWorkflow(req.user!.tenantId, parsed.data.workflow);
+  }
+
+  @Get('drafts')
   async list(@Req() req: AuthenticatedRequest) {
     const items = await this.studioService.listDrafts(req.user!.tenantId);
     return { items };
   }
 
-  @Get(':id')
+  @Get('drafts/:id')
   async getOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     const parsedId = uuidSchema.safeParse(id);
     if (!parsedId.success) {
@@ -56,7 +78,7 @@ export class FormStudioController {
     return draft;
   }
 
-  @Post()
+  @Post('drafts')
   async create(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
     const parsed = draftBodySchema.safeParse(body);
     if (!parsed.success) {
@@ -69,7 +91,7 @@ export class FormStudioController {
     return this.studioService.createDraft(req.user!, parsed.data);
   }
 
-  @Put(':id')
+  @Put('drafts/:id')
   async update(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
@@ -90,7 +112,7 @@ export class FormStudioController {
     return this.studioService.updateDraft(req.user!, parsedId.data, parsed.data);
   }
 
-  @Delete(':id')
+  @Delete('drafts/:id')
   async remove(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     const parsedId = uuidSchema.safeParse(id);
     if (!parsedId.success) {

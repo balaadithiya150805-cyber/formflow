@@ -256,9 +256,38 @@ formSchema:
       expect(res.ok).toBe(false);
       if (res.ok) return;
       expect(res.errors.some((e) => e.path === '/properties/choice/oneOf')).toBe(true);
-      expect(res.errors.some((e) => e.code === 'E_DATASOURCE_UNSUPPORTED')).toBe(true);
+      expect(res.errors.some((e) => e.code === 'E_INVALID_X_DATASOURCE')).toBe(true);
       expect(res.errors.some((e) => e.path === '/properties/remote/$ref')).toBe(true);
       expect(res.errors.some((e) => e.path === '/properties/dyn/patternProperties')).toBe(true);
+    });
+
+    it('compiles x-file and x-datasource fields into IR and uuid/varchar columns', () => {
+      const res = compileFormPackage({
+        manifest: { specVersion: '0.1.0', code: 'p10a01', name: 'P10A', version: 1 },
+        formSchema: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['doc_id', 'district'],
+          properties: {
+            doc_id: {
+              type: 'string',
+              format: 'uuid',
+              'x-file': { accept: ['application/pdf', 'image/png'], maxSizeMb: 5 },
+            },
+            district: {
+              type: 'string',
+              'x-datasource': { datasourceCode: 'districts', valueField: 'value', labelField: 'label' },
+            },
+          },
+        },
+      });
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      const docField = res.plan.ir.fields.find((f) => f.key === 'doc_id');
+      const dsField = res.plan.ir.fields.find((f) => f.key === 'district');
+      expect(docField?.type).toBe('uuid');
+      expect(docField?.file?.maxSizeMb).toBe(5);
+      expect(dsField?.datasource?.datasourceCode).toBe('districts');
     });
 
     it('rejects oversized (>1 MB) and deeply nested (>8 levels) payloads', () => {

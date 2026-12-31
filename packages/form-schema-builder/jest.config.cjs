@@ -9,6 +9,7 @@ module.exports = {
     '^@formflow/form-package-spec$': '<rootDir>/../form-package-spec/src/index.ts',
     '^@formflow/schema-compiler$': '<rootDir>/../schema-compiler/src/index.ts',
     '^@formflow/shared$': '<rootDir>/../shared/src/index.ts',
+    '^@formflow/workflow-verifier$': '<rootDir>/../workflow-verifier/src/index.ts',
   },
   transform: {
     '^.+\\.ts$': ['ts-jest', { useESM: true }],

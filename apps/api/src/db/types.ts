@@ -210,6 +210,36 @@ export interface FormDraftsTable {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface SubmissionAttachmentsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  submission_id: string | null;
+  form_code: string;
+  field_key: string;
+  storage_key: string;
+  original_filename: string;
+  mime_type: string;
+  size_bytes: number;
+  sha256_hex: string;
+  uploaded_by: string;
+  created_at: Generated<Timestamp>;
+}
+
+export type DatasourceKind = 'static_list' | 'csv' | 'rest';
+
+export interface DatasourceDefinitionsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  code: string;
+  name: string;
+  kind: DatasourceKind;
+  config_json: Record<string, unknown>;
+  cache_ttl_seconds: number;
+  status: 'active' | 'disabled';
+  created_at: Generated<Timestamp>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface Database {
   tenants: TenantsTable;
   identities: IdentitiesTable;
@@ -229,4 +259,6 @@ export interface Database {
   submission_revisions: SubmissionRevisionsTable;
   workflow_actions: WorkflowActionsTable;
   form_drafts: FormDraftsTable;
+  submission_attachments: SubmissionAttachmentsTable;
+  datasource_definitions: DatasourceDefinitionsTable;
 }

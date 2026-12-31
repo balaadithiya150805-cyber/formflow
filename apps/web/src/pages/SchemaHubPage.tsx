@@ -82,6 +82,33 @@ export function SchemaHubPage() {
   const [publishResult, setPublishResult] = useState<{ formCode: string; version: number } | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [openApiModal, setOpenApiModal] = useState<{ code: string; spec: unknown } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ code: string; name: string } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletedBanner, setDeletedBanner] = useState<string | null>(null);
+
+  async function confirmDeleteForm() {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
+    try {
+      await apiFetch(`/api/v1/hub/forms/${deleteTarget.code}`, { method: 'DELETE' });
+      const code = deleteTarget.code;
+      setDeleteTarget(null);
+      setDeletedBanner(t('hub.deletedSuccess', { code }));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['hub', 'forms'] }),
+        queryClient.invalidateQueries({ queryKey: ['forms'] }),
+        queryClient.invalidateQueries({ queryKey: ['studio', 'drafts'] }),
+        queryClient.invalidateQueries({ queryKey: ['submissions'] }),
+        queryClient.invalidateQueries({ queryKey: ['tasks', 'inbox'] }),
+      ]);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : t('app.errorFallback'));
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
 
   const formsQuery = useQuery({
     queryKey: ['hub', 'forms'],
@@ -362,6 +389,14 @@ export function SchemaHubPage() {
         {formsQuery.data && formsQuery.data.items.length === 0 ? (
           <EmptyState message={t('hub.noForms')} />
         ) : null}
+        {deletedBanner ? (
+          <div
+            className="mb-3 rounded-lg border border-[#0B7A54]/40 bg-[#E1F7EE] p-3 text-xs font-medium text-[#0A5C40]"
+            role="status"
+          >
+            {deletedBanner}
+          </div>
+        ) : null}
         {formsQuery.data && formsQuery.data.items.length > 0 ? (
           <table className="w-full border-collapse border border-border text-left text-sm">
             <thead>
@@ -393,6 +428,17 @@ export function SchemaHubPage() {
                         className="text-accent underline"
                       >
                         {t('hub.viewOpenApi')}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`${t('hub.deleteBtn')}: ${f.code}`}
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleteTarget({ code: f.code, name: f.name });
+                        }}
+                        className="rounded border border-[#C2272E]/40 bg-[#FDECEC] px-2 py-0.5 font-semibold text-[#8F1D1D] hover:bg-[#FDECEC]/80"
+                      >
+                        {t('hub.deleteBtn')}
                       </button>
                     </div>
                   </td>
@@ -459,6 +505,53 @@ export function SchemaHubPage() {
                 className="border border-border bg-surface px-3 py-1.5 text-xs font-medium"
               >
                 {t('submissions.close')}
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteBusy) setDeleteTarget(null);
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 bg-black/40" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-[#D5DBEC] bg-white p-6 shadow-md">
+            <Dialog.Title className="text-base font-semibold text-[#8F1D1D]">
+              {t('hub.deleteDialogTitle')}
+            </Dialog.Title>
+            <Dialog.Description className="mt-2 text-sm text-[#4A5473]">
+              {deleteTarget
+                ? t('hub.deleteDialogBody', {
+                    name: deleteTarget.name,
+                    code: deleteTarget.code,
+                  })
+                : ''}
+            </Dialog.Description>
+            {deleteError ? (
+              <p className="mt-3 text-xs font-medium text-[#C2272E]" role="alert">
+                {deleteError}
+              </p>
+            ) : null}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => setDeleteTarget(null)}
+                className="h-9 rounded-lg border border-[#D5DBEC] bg-white px-3.5 text-xs font-semibold text-[#151A33] hover:bg-[#F5F5FC]"
+              >
+                {t('hub.cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => void confirmDeleteForm()}
+                className="h-9 rounded-lg bg-[#C2272E] px-3.5 text-xs font-semibold text-white hover:bg-[#8F1D1D] disabled:opacity-50"
+              >
+                {deleteBusy ? t('hub.deleting') : t('hub.confirmDeleteBtn')}
               </button>
             </div>
           </Dialog.Content>

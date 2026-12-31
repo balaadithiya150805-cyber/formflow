@@ -1,6 +1,9 @@
 import type {
   LabelBundle,
   SupportedLanguage,
+  WorkflowDefinition,
+  XDatasourceHint,
+  XFileHint,
   XMaskHint,
   XRelationHint,
 } from '@formflow/form-package-spec';
@@ -15,6 +18,8 @@ export const BUILDER_FIELD_KINDS = [
   'date-time',
   'select',
   'relation',
+  'file',
+  'datasource',
   'group',
 ] as const;
 
@@ -34,6 +39,8 @@ export interface BuilderField {
   enumValues?: string[];
   mask?: XMaskHint;
   relation?: XRelationHint;
+  file?: XFileHint;
+  datasource?: XDatasourceHint;
   children?: BuilderField[];
 }
 
@@ -43,6 +50,7 @@ export interface FormBuilderModel {
   version: number;
   languages?: SupportedLanguage[];
   labels?: Partial<Record<SupportedLanguage, LabelBundle>>;
+  workflow?: WorkflowDefinition;
   fields: BuilderField[];
 }
 

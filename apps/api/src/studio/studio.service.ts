@@ -1,9 +1,16 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import type { WorkflowDefinition } from '@formflow/form-package-spec';
+import { verifyWorkflowDefinition } from '@formflow/workflow-verifier';
 import type { Kysely } from 'kysely';
 import { appendAuditEventInTx } from '../audit/audit-writer';
 import type { AccessTokenClaims } from '../auth/jwt-token.service';
 import { withTenantContext } from '../db/tenant-context';
 import type { Database } from '../db/types';
+import {
+  countActiveOfficersByDesignation,
+  loadTenantOrgDirectory,
+  mapActiveAssigneesByLevel,
+} from '../workflow/org-directory.helper';
 
 export const STUDIO_TOKENS = {
   APP_DB: 'FORMFLOW_DB',
@@ -162,6 +169,31 @@ export class FormStudioService {
       });
 
       return { deleted: true, id: deleted.id };
+    });
+  }
+
+  async getOrgDirectory(tenantId: string) {
+    return withTenantContext(this.appDb, tenantId, (trx) =>
+      loadTenantOrgDirectory(trx, tenantId),
+    );
+  }
+
+  async verifyWorkflow(tenantId: string, workflow: WorkflowDefinition) {
+    return withTenantContext(this.appDb, tenantId, async (trx) => {
+      const countsByCode = await countActiveOfficersByDesignation(trx, tenantId);
+      const activeAssigneesByLevel = mapActiveAssigneesByLevel(workflow, countsByCode);
+      const verified = verifyWorkflowDefinition(workflow, activeAssigneesByLevel);
+
+      return {
+        ok: verified.ok,
+        levels: workflow.levels.map((lvl) => ({
+          level: lvl.level,
+          designationCode: lvl.designationCode,
+          departmentScope: lvl.departmentScope,
+          activeCount: activeAssigneesByLevel[lvl.level] ?? 0,
+        })),
+        errors: verified.errors,
+      };
     });
   }
 }

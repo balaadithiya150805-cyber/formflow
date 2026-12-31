@@ -4,8 +4,8 @@ _Update at the end of every working session. A new session (human or AI) should 
 continue from this file alone._
 
 **Last updated:** 2026-12-26 by Antigravity
-**Current release:** MVP-B (Form Studio & Multi-Language) — Phase P8 complete
-**Current phase:** P8 done — ready for P9 (Visual Workflow Designer)
+**Current release:** MVP-B — Phase P10A complete
+**Current phase:** P10A done — ready for P10B (BullMQ, Mailpit, QR PDFs & `/verify/:code`)
 
 ## Phase checklist
 | Phase | Scope | Exit criterion | Status |
@@ -19,9 +19,11 @@ continue from this file alone._
 | P6 | Hardening, docs, v0.1 tag | Release checklist in docs/GOVERNANCE.md done | done |
 | P7 | Form Studio: visual form builder, `form_drafts` CRUD, two-way JSON sync | Builder round-trips through compiler; drafts RLS-isolated | done |
 | P8 | Multilingual labels (`en`, `ta`, `hi`), compiler coverage gate, offline Noto Sans fonts | Coverage gate blocks incomplete translations; independent `bundle_version` updates; `en/ta/hi` UI parity | done |
+| P9 | Visual 1–N Workflow Designer & live active-officer binding | Drag-and-drop/keyboard 1–N level designer, live org-directory & `/workflow/verify` badges, two-way JSON sync | done |
+| P10A | Infra (Redis, MinIO, Mailpit), `x-file` magic-byte attachments & Redis-cached `x-datasource` connectors | Private MinIO presigned downloads, anti-hijack binding, SSRF guard, Redis cache, filing-time `_snapshots` | done |
 
 ## Next action
-Begin **Phase P9**: visual workflow designer in Form Studio.
+Begin **Phase P10B**: BullMQ workers, Mailpit notifications, multilingual QR PDFs, and `/verify/:code`.
 
 ## Blockers and open questions for the NIC mentor
 1. Where will the code be hosted (NIC GitLab / GitHub) and who owns it?
@@ -36,6 +38,8 @@ Begin **Phase P9**: visual workflow designer in Form Studio.
 ## Session log (newest first)
 | Date | Who/tool | What was done | Unfinished / notes |
 |---|---|---|---|
+| 2026-12-26 | Antigravity | Completed Phase P10A (Infra, Attachments & `x-datasource`): expanded `docker-compose.yml` (Redis 7, MinIO, Mailpit), added `x-file` & `x-datasource` to pure packages, added `007_attachments_and_datasources` forced-RLS migration, built `MinioStorageService` + `AttachmentsService` (magic-byte check, sha256, 120s presigned `Content-Disposition: attachment`, anti-hijack binding), `RedisCacheService` (`lazyConnect`, `OnModuleDestroy`), `ssrf-guard.ts` (`dns.promises.lookup`, `redirect: 'error'`), `DatasourcesService` (`static_list`, `csv`, `rest`), wired `RuntimeFormsService` (`_snapshots` after Ajv validation), added `RjsfWidgets.tsx` + Studio Datasources tab + `en/ta/hi` keys, and verified `attachments.int.spec.ts`, `datasources.int.spec.ts`, and full suite | Ready for P10B |
+| 2026-12-26 | Antigravity | Completed Phase P9 (Visual 1–N Workflow Designer): added `normalizeWorkflowLevels`/`reorderWorkflowLevels` and `workflow` two-way sync to `@formflow/form-schema-builder` (3/3 tests), extracted shared `org-directory.helper.ts`, added `GET /api/v1/studio/org-directory` and `POST /api/v1/studio/workflow/verify` in `apps/api/src/studio/`, added `workflow-studio.int.spec.ts` (9 suites, 22/22 integration tests passing), added `studio.workflow.*` keys across `en.json`/`ta.json`/`hi.json`, and replaced the static preset dropdown in `FormStudioPage.tsx` with the `@dnd-kit/sortable` 1–N Workflow Designer tab | Ready for P10 / MVP-B release review |
 | 2026-12-26 | Antigravity | Completed Phase P8 (Multilingual Labels & Coverage Gate): added `extractRequiredLabelKeys`/`validateLabelCoverage` in `@formflow/form-package-spec`, compiler coverage gate in `@formflow/schema-compiler`, `languages`/`labels` in `@formflow/form-schema-builder`, `006_label_bundles_insert_grant` migration, `?lang=en|ta|hi` runtime + `PUT .../labels/:lang` (`pg_advisory_xact_lock`, `bundle_version + 1`), `labels.int.spec.ts`, `@fontsource/noto-sans*` (`OFL-1.1` `400`+`700`), `ta.json`/`hi.json` + `i18n-parity.spec.ts`, `AppShell` `EN | தமிழ் | हिन्दी` switcher, and Form Studio Translations matrix tab; `packages/* build`, `lint`, `typecheck`, `test`, `build`, `test:int` (8 suites, 19/19), and `test:e2e` (1/1) all passing | Ready for P9 visual workflow designer |
 | 2026-12-26 | Antigravity | Completed Phase P7 (Form Studio): pure `@formflow/form-schema-builder` with `ui:order` preservation & compiler round-trip tests (2/2), `005_form_drafts` forced-RLS migration, `FormStudioController`/`Service` (`409` on duplicate code, `404` cross-tenant, audit logging), `studio-drafts.int.spec.ts`, and `FormStudioPage.tsx` (`@dnd-kit` + keyboard Move Up/Down + two-way CodeMirror sync + workflow presets); clean-checkout `packages/* build`, `lint`, `typecheck`, `test` (24/24), `build` passing | Verifying `pnpm test:int` |
 | 2026-12-26 | Antigravity | Completed Phase P6: added `.nvmrc`, updated `.github/workflows/ci.yml` with `test:int` + Playwright E2E, wrote `README.md` & `CHANGELOG.md`, upgraded `vite` to `6.4.6` (0 critical `pnpm audit` issues), added `backup-restore.int.spec.ts` (`pg_dump`/`psql` inside Postgres 16 containers), and verified `lint`, `typecheck`, `test` (22/22), `build`, `test:int` (6 suites, 17/17), and `test:e2e` (1/1) | `git commit`, `git tag v0.1.0`, and `git push` left for human |

@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   extractRequiredLabelKeys,
@@ -20,6 +21,8 @@ import addFormats from 'ajv-formats';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { appendAuditEventInTx } from '../audit/audit-writer';
 import type { AccessTokenClaims } from '../auth/jwt-token.service';
+import { AttachmentsService } from '../attachments/attachments.service';
+import { DatasourcesService } from '../datasources/datasources.service';
 import { withTenantContext } from '../db/tenant-context';
 import type { Database } from '../db/types';
 import { maskPayload, maskTypedRow } from './masking';
@@ -33,7 +36,11 @@ export class RuntimeFormsService {
   private readonly ajv: Ajv;
   private readonly validatorCache = new Map<string, ValidateFunction>();
 
-  constructor(@Inject(RUNTIME_TOKENS.APP_DB) private readonly appDb: Kysely<Database>) {
+  constructor(
+    @Inject(RUNTIME_TOKENS.APP_DB) private readonly appDb: Kysely<Database>,
+    @Optional() private readonly attachmentsService?: AttachmentsService,
+    @Optional() private readonly datasourcesService?: DatasourcesService,
+  ) {
     this.ajv = new Ajv({
       allErrors: true,
       strict: true,
@@ -52,6 +59,60 @@ export class RuntimeFormsService {
       this.validatorCache.set(formVersionId, validate);
     }
     return validate;
+  }
+
+  private stripClientSnapshots(raw: unknown): unknown {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      return raw;
+    }
+    const copy = { ...(raw as Record<string, unknown>) };
+    delete copy._snapshots;
+    return copy;
+  }
+
+  private extractAttachmentRefs(ir: FormIR, payload: Record<string, unknown>) {
+    const refs: Array<{ fieldKey: string; attachmentId: string }> = [];
+    for (const f of ir.fields) {
+      if (f.file && typeof payload[f.key] === 'string' && payload[f.key]) {
+        refs.push({ fieldKey: f.key, attachmentId: String(payload[f.key]) });
+      }
+    }
+    return refs;
+  }
+
+  private async resolveDatasourceSnapshots(
+    tenantId: string,
+    ir: FormIR,
+    payload: Record<string, unknown>,
+  ): Promise<Record<string, { value: string; label: string; capturedAt: string }>> {
+    const snapshots: Record<string, { value: string; label: string; capturedAt: string }> = {};
+    if (!this.datasourcesService) return snapshots;
+
+    const capturedAt = new Date().toISOString();
+    for (const f of ir.fields) {
+      if (!f.datasource) continue;
+      const val = payload[f.key];
+      if (val === undefined || val === null || val === '') continue;
+      const strVal = String(val);
+      const { options } = await this.datasourcesService.getOptions(
+        tenantId,
+        f.datasource.datasourceCode,
+        {
+          valueField: f.datasource.valueField,
+          labelField: f.datasource.labelField,
+        },
+      );
+      const match = options.find((o) => o.value === strVal);
+      if (!match) {
+        throw new BadRequestException({
+          code: 'E_DATASOURCE_VALUE_INVALID',
+          message: `Value '${strVal}' is not a valid option for '${f.datasource.datasourceCode}'`,
+          details: [{ path: `/${f.key}`, message: 'Invalid datasource option' }],
+        });
+      }
+      snapshots[f.key] = { value: match.value, label: match.label, capturedAt };
+    }
+    return snapshots;
   }
 
   private validatePayloadOrThrow(
@@ -303,8 +364,15 @@ export class RuntimeFormsService {
         .executeTakeFirstOrThrow();
 
       const ir = ver.ir_json as unknown as FormIR;
-      const payload = this.validatePayloadOrThrow(ver.id, ver.form_schema, rawPayload);
+      const payload = this.validatePayloadOrThrow(
+        ver.id,
+        ver.form_schema,
+        this.stripClientSnapshots(rawPayload),
+      );
       await this.verifyRelationsInTx(trx, ir, payload);
+      const snapshots = await this.resolveDatasourceSnapshots(tenantId, ir, payload);
+      const storedPayload =
+        Object.keys(snapshots).length > 0 ? { ...payload, _snapshots: snapshots } : payload;
 
       const wf = await trx
         .selectFrom('workflow_versions')
@@ -341,11 +409,22 @@ export class RuntimeFormsService {
           current_level: initialLevel,
           return_level: null,
           current_revision_no: 1,
-          payload_jsonb: payload,
-          data_snapshots: {},
+          payload_jsonb: storedPayload,
+          data_snapshots: snapshots,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
+
+      const attachmentRefs = this.extractAttachmentRefs(ir, payload);
+      if (attachmentRefs.length > 0 && this.attachmentsService) {
+        await this.attachmentsService.bindAttachmentsInTx(trx, {
+          tenantId,
+          actorId: actor.sub,
+          formCode,
+          submissionId: insertedSub.id,
+          attachmentRefs,
+        });
+      }
 
       await trx
         .insertInto('submission_revisions')
@@ -354,7 +433,7 @@ export class RuntimeFormsService {
           submission_id: insertedSub.id,
           revision_no: 1,
           form_version_id: ver.id,
-          payload_jsonb: payload,
+          payload_jsonb: storedPayload,
           submitted_by: actor.sub,
         })
         .execute();
@@ -508,8 +587,27 @@ export class RuntimeFormsService {
         .executeTakeFirstOrThrow();
 
       const ir = ver.ir_json as unknown as FormIR;
-      const payload = this.validatePayloadOrThrow(ver.id, ver.form_schema, rawPayload);
+      const payload = this.validatePayloadOrThrow(
+        ver.id,
+        ver.form_schema,
+        this.stripClientSnapshots(rawPayload),
+      );
       await this.verifyRelationsInTx(trx, ir, payload);
+      const snapshots = await this.resolveDatasourceSnapshots(tenantId, ir, payload);
+      const storedPayload =
+        Object.keys(snapshots).length > 0 ? { ...payload, _snapshots: snapshots } : payload;
+
+      const attachmentRefs = this.extractAttachmentRefs(ir, payload);
+      if (attachmentRefs.length > 0 && this.attachmentsService) {
+        await this.attachmentsService.bindAttachmentsInTx(trx, {
+          tenantId,
+          actorId: actor.sub,
+          formCode,
+          submissionId: sub.id,
+          attachmentRefs,
+          isResubmit: true,
+        });
+      }
 
       const nextRev = sub.current_revision_no + 1;
 
@@ -520,7 +618,7 @@ export class RuntimeFormsService {
           submission_id: sub.id,
           revision_no: nextRev,
           form_version_id: ver.id,
-          payload_jsonb: payload,
+          payload_jsonb: storedPayload,
           submitted_by: actor.sub,
         })
         .execute();
@@ -532,7 +630,8 @@ export class RuntimeFormsService {
           current_level: resumeLevel,
           return_level: null,
           current_revision_no: nextRev,
-          payload_jsonb: payload,
+          payload_jsonb: storedPayload,
+          data_snapshots: snapshots,
           updated_at: new Date(),
         })
         .where('id', '=', sub.id)

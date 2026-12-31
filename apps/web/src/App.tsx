@@ -18,29 +18,28 @@ function ProtectedRoutes() {
   if (loading) return <LoadingState />;
   if (!user) return <Navigate to="/login" replace />;
 
+  const homePath =
+    user.role === 'tenant_admin'
+      ? '/hub'
+      : user.role === 'officer'
+        ? '/inbox'
+        : '/forms';
+
   return (
     <Routes>
-      <Route path="/hub" element={<SchemaHubPage />} />
-      <Route path="/studio" element={<FormStudioPage />} />
+      <Route
+        path="/hub"
+        element={user.role === 'tenant_admin' ? <SchemaHubPage /> : <Navigate to={homePath} replace />}
+      />
+      <Route
+        path="/studio"
+        element={user.role === 'tenant_admin' ? <FormStudioPage /> : <Navigate to={homePath} replace />}
+      />
       <Route path="/inbox" element={<OfficerInboxPage />} />
       <Route path="/forms" element={<FormsCataloguePage />} />
       <Route path="/forms/:code" element={<DynamicFormPage />} />
       <Route path="/submissions" element={<SubmissionsPage />} />
-      <Route
-        path="*"
-        element={
-          <Navigate
-            to={
-              user.role === 'tenant_admin'
-                ? '/hub'
-                : user.role === 'officer'
-                  ? '/inbox'
-                  : '/forms'
-            }
-            replace
-          />
-        }
-      />
+      <Route path="*" element={<Navigate to={homePath} replace />} />
     </Routes>
   );
 }

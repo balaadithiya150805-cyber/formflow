@@ -11,10 +11,10 @@ NIC-approved or certified. Never write wording that claims certification.
 - **Form Studio**: admin drag-and-drop builder, label editor, workflow designer. Built LATER.
 - Both produce the same **Form Package**; one compiler, one runtime, one workflow engine.
 
-## Current release: MVP-B — Phase P8 (Multilingual Labels & Coverage Gate)
-In scope: MVP-A core + visual Form Studio builder, drafts, two-way sync, EN/TA/HI label bundles, compiler coverage gate, and offline Noto Sans fonts.
+## Current release: MVP-B — Phase P10A (Infra, Attachments & x-datasource Connectors)
+In scope: MVP-A core + visual Form Studio builder, drafts, two-way sync, EN/TA/HI label bundles, compiler coverage gate, offline Noto Sans fonts, visual 1–N workflow designer, Redis cache, MinIO private attachments, and `x-datasource` connectors.
 `@dnd-kit/*` is unlocked in `apps/web` for Form Studio.
-Deferred until later phases: Redis, BullMQ, MinIO, Mailpit, Playwright PDF, and `x-datasource` connectors (P10). Prisma remains permanently banned (PostgreSQL 16 + Kysely + `pg` only).
+Deferred until P10B: BullMQ, Mailpit workers, and Playwright PDF generation. Prisma remains permanently banned (PostgreSQL 16 + Kysely + `pg` only).
 If a task needs an out-of-scope feature, STOP and tell the human.
 
 ## Stack (MVP-A)

@@ -43,3 +43,6 @@ history, mark superseded decisions instead.
 | `@playwright/test@1.51.1`, `@axe-core/playwright@4.10.1` | Apache-2.0 / MPL-2.0 | End-to-end browser verification and WCAG 2.1 AA accessibility checks | Manual testing |
 | `@dnd-kit/core@6.3.1`, `@dnd-kit/sortable@10.0.0`, `@dnd-kit/utilities@3.2.2` | MIT | Accessible drag-and-drop + keyboard sorting in Form Studio (P7) | Native HTML5 DnD (poor keyboard/a11y support) |
 | `@fontsource/noto-sans@5.2.5`, `@fontsource/noto-sans-tamil@5.2.5`, `@fontsource/noto-sans-devanagari@5.2.5` | OFL-1.1 | Self-hosted offline Latin, Tamil, and Devanagari fonts (`400` and `700` weights) for zero-CDN multilingual UI and P10 PDFs (P8) | Google Fonts CDN (fails offline/air-gapped deployments) |
+| `ioredis@5.6.0` | MIT | Redis client for `x-datasource` option caching (`ff:ds:<tenantId>:<code>`) with lazy connect (P10A) | Unbounded in-memory map (fails multi-instance) |
+| `@aws-sdk/client-s3@3.775.0`, `@aws-sdk/s3-request-presigner@3.775.0` | Apache-2.0 | S3-compatible client & 120s presigned download URLs for private MinIO attachments (P10A) | Local filesystem uploads (not object-store portable) |
+| `@types/multer@1.4.12` (dev), `@testcontainers/redis@10.22.0` (dev), `testcontainers@10.22.0` (dev) | MIT | Multer file upload types & Redis/MinIO Testcontainers for P10A integration tests | Mocked storage/cache |

@@ -3,6 +3,7 @@ import {
   REGISTERED_X_KEYWORDS,
   SAFE_RELATION_ALLOWLIST,
   xDatasourceSchema,
+  xFileSchema,
   xMaskSchema,
   xRelationSchema,
   xStorageSchema,
@@ -114,11 +115,16 @@ export function checkSupportedSubset(formSchema: Record<string, unknown>): Packa
           path: `${path}/x-datasource`,
           message: 'Invalid x-datasource structure',
         });
-      } else {
+      }
+    }
+
+    if ('x-file' in node) {
+      const parsedFile = xFileSchema.safeParse(node['x-file']);
+      if (!parsedFile.success) {
         errors.push({
-          code: 'E_DATASOURCE_UNSUPPORTED',
-          path: `${path}/x-datasource`,
-          message: 'x-datasource is not supported in MVP-A (arrives in MVP-C)',
+          code: 'E_INVALID_X_FILE',
+          path: `${path}/x-file`,
+          message: 'Invalid x-file structure (accept must be pdf/png/jpeg and maxSizeMb <= 10)',
         });
       }
     }

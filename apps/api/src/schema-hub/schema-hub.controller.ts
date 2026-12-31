@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   NotFoundException,
@@ -97,5 +98,22 @@ export class SchemaHubController {
       });
     }
     return spec;
+  }
+
+  @Delete('hub/forms/:code')
+  @HttpCode(200)
+  @UseGuards(requireAction('form:publish'))
+  async deleteForm(
+    @Req() req: AuthenticatedRequest,
+    @Param('code') code: string,
+  ) {
+    const parsed = formCodeSchema.safeParse(code);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: 'E_INVALID_CODE',
+        message: 'Invalid form code format',
+      });
+    }
+    return this.hubService.deleteFormByCode(req.user!, parsed.data);
   }
 }

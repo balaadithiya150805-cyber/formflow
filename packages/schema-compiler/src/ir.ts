@@ -3,6 +3,8 @@ import type {
   LabelBundle,
   SupportedLanguage,
   WorkflowDefinition,
+  XDatasourceHint,
+  XFileHint,
   XMaskHint,
   XRelationHint,
 } from '@formflow/form-package-spec';
@@ -29,6 +31,8 @@ export interface IrField {
   enumValues?: string[];
   relation?: XRelationHint;
   mask?: XMaskHint;
+  file?: XFileHint;
+  datasource?: XDatasourceHint;
   indexed: boolean;
 }
 
@@ -101,7 +105,7 @@ function buildField(
     type = 'date';
   } else if (node.format === 'date-time') {
     type = 'date-time';
-  } else if (node.format === 'uuid' || node['x-relation']) {
+  } else if (node.format === 'uuid' || node['x-relation'] || node['x-file']) {
     type = 'uuid';
   }
 
@@ -139,6 +143,8 @@ function buildField(
     ...(enumValues !== undefined ? { enumValues } : {}),
     ...(node['x-relation'] ? { relation: node['x-relation'] as XRelationHint } : {}),
     ...(node['x-mask'] ? { mask: node['x-mask'] as XMaskHint } : {}),
+    ...(node['x-file'] ? { file: node['x-file'] as XFileHint } : {}),
+    ...(node['x-datasource'] ? { datasource: node['x-datasource'] as XDatasourceHint } : {}),
     indexed,
   };
 }
