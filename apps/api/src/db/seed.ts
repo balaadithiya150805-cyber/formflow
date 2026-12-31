@@ -20,9 +20,80 @@ async function seed(): Promise<void> {
   const demoPasswordHash = await hasher.hash('DemoUser!2026');
 
   try {
+    const plans = [
+      {
+        code: 'starter',
+        name: 'Starter',
+        description: 'For small teams digitizing their first approval workflows.',
+        price_monthly_inr: 0,
+        max_forms: 3,
+        max_submissions_per_month: 200,
+        max_approval_levels: 2,
+        custom_branding_enabled: false,
+        priority_support: false,
+      },
+      {
+        code: 'growth',
+        name: 'Growth',
+        description: 'For growing organisations running multiple departments and custom branding.',
+        price_monthly_inr: 2999,
+        max_forms: 25,
+        max_submissions_per_month: 5000,
+        max_approval_levels: 5,
+        custom_branding_enabled: true,
+        priority_support: false,
+      },
+      {
+        code: 'enterprise',
+        name: 'Enterprise',
+        description: 'Unlimited forms and submissions with dedicated priority support.',
+        price_monthly_inr: 9999,
+        max_forms: -1,
+        max_submissions_per_month: -1,
+        max_approval_levels: 5,
+        custom_branding_enabled: true,
+        priority_support: true,
+      },
+    ];
+
+    const planIdMap = new Map<string, string>();
+    for (const p of plans) {
+      const pRes = await pool.query<{ id: string }>(
+        `INSERT INTO subscription_plans (
+           code, name, description, price_monthly_inr,
+           max_forms, max_submissions_per_month, max_approval_levels,
+           custom_branding_enabled, priority_support, is_active
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true)
+         ON CONFLICT (code) DO UPDATE SET
+           name = EXCLUDED.name,
+           description = EXCLUDED.description,
+           price_monthly_inr = EXCLUDED.price_monthly_inr,
+           max_forms = EXCLUDED.max_forms,
+           max_submissions_per_month = EXCLUDED.max_submissions_per_month,
+           max_approval_levels = EXCLUDED.max_approval_levels,
+           custom_branding_enabled = EXCLUDED.custom_branding_enabled,
+           priority_support = EXCLUDED.priority_support,
+           is_active = true
+         RETURNING id`,
+        [
+          p.code,
+          p.name,
+          p.description,
+          p.price_monthly_inr,
+          p.max_forms,
+          p.max_submissions_per_month,
+          p.max_approval_levels,
+          p.custom_branding_enabled,
+          p.priority_support,
+        ],
+      );
+      planIdMap.set(p.code, pRes.rows[0]!.id);
+    }
+
     const tenants = [
-      { code: 'alpha', name: 'Demo Department Alpha' },
-      { code: 'beta', name: 'Demo Department Beta' },
+      { code: 'alpha', name: 'Demo Department Alpha', planCode: 'enterprise' },
+      { code: 'beta', name: 'Demo Department Beta', planCode: 'growth' },
     ];
 
     for (const t of tenants) {
@@ -102,6 +173,66 @@ async function seed(): Promise<void> {
          WHERE tenant_id = $1 AND code IN ('CLERK', 'TAHSILDAR')`,
         [tenantId],
       );
+
+      // Assign seeded subscription plan and initial invoice idempotently
+      const planMeta = plans.find((p) => p.code === t.planCode)!;
+      const planId = planIdMap.get(t.planCode)!;
+      const existingSub = await pool.query<{ id: string }>(
+        `SELECT id FROM tenant_subscriptions
+         WHERE tenant_id = $1 AND status IN ('active', 'trialing')
+         LIMIT 1`,
+        [tenantId],
+      );
+      let subId: string;
+      if (existingSub.rows.length > 0) {
+        subId = existingSub.rows[0]!.id;
+        await pool.query(
+          `UPDATE tenant_subscriptions
+           SET plan_id = $1, updated_at = now()
+           WHERE id = $2`,
+          [planId, subId],
+        );
+      } else {
+        const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+        const insSub = await pool.query<{ id: string }>(
+          `INSERT INTO tenant_subscriptions (tenant_id, plan_id, status, billing_cycle, current_period_end)
+           VALUES ($1, $2, 'active', 'monthly', $3)
+           RETURNING id`,
+          [tenantId, planId, periodEnd.toISOString()],
+        );
+        subId = insSub.rows[0]!.id;
+      }
+
+      const existingInv = await pool.query<{ id: string }>(
+        `SELECT id FROM subscription_invoices
+         WHERE tenant_id = $1 AND subscription_id = $2
+         LIMIT 1`,
+        [tenantId, subId],
+      );
+      if (existingInv.rows.length === 0) {
+        const year = new Date().getUTCFullYear();
+        const seqRes = await pool.query<{ nextval: string }>(
+          `SELECT nextval('invoice_number_seq')::text AS nextval`,
+        );
+        const invoiceNo = `FF-${year}-${seqRes.rows[0]!.nextval.padStart(4, '0')}`;
+        await pool.query(
+          `INSERT INTO subscription_invoices (
+             tenant_id, subscription_id, invoice_number, plan_code, plan_name,
+             amount_inr, currency, status, payment_method, payment_reference
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, 'INR', 'paid', $7, $8)`,
+          [
+            tenantId,
+            subId,
+            invoiceNo,
+            planMeta.code,
+            planMeta.name,
+            planMeta.price_monthly_inr,
+            planMeta.price_monthly_inr === 0 ? 'free_tier' : 'simulated_upi',
+            `SEED-${t.code.toUpperCase()}-${year}`,
+          ],
+        );
+      }
     }
 
     console.log('Dev seed complete (tenants: alpha, beta; password: DemoUser!2026)');

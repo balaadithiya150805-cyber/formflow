@@ -3,14 +3,17 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { AppShell } from './components/AppShell';
 import { LoadingState } from './components/StateView';
+import { BillingPage } from './pages/BillingPage';
 import { DynamicFormPage } from './pages/DynamicFormPage';
 import { FormsCataloguePage } from './pages/FormsCataloguePage';
 import { FormStudioPage } from './pages/FormStudioPage';
 import { JsonBuilderPage } from './pages/JsonBuilderPage';
 import { LoginPage } from './pages/LoginPage';
 import { OfficerInboxPage } from './pages/OfficerInboxPage';
+import { PricingPage } from './pages/PricingPage';
 import { SchemaHubPage } from './pages/SchemaHubPage';
 import { SubmissionsPage } from './pages/SubmissionsPage';
+import { SubscribePage } from './pages/SubscribePage';
 import { UploadPackagePage } from './pages/UploadPackagePage';
 
 const queryClient = new QueryClient();
@@ -45,6 +48,10 @@ function ProtectedRoutes() {
         path="/admin/upload-package"
         element={user.role === 'tenant_admin' ? <UploadPackagePage /> : <Navigate to={homePath} replace />}
       />
+      <Route
+        path="/admin/billing"
+        element={user.role === 'tenant_admin' ? <BillingPage /> : <Navigate to={homePath} replace />}
+      />
       <Route path="/inbox" element={<OfficerInboxPage />} />
       <Route path="/forms" element={<FormsCataloguePage />} />
       <Route path="/forms/:code" element={<DynamicFormPage />} />
@@ -62,6 +69,8 @@ export function App() {
           <AppShell>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/pricing" element={<PricingPage />} />
+              <Route path="/subscribe" element={<SubscribePage />} />
               <Route path="/*" element={<ProtectedRoutes />} />
             </Routes>
           </AppShell>

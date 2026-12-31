@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { ApiClientError } from '../lib/api';
 
@@ -9,8 +9,9 @@ export function LoginPage() {
   const { t } = useTranslation();
   const { login } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const [tenantCode, setTenantCode] = useState('alpha');
+  const [tenantCode, setTenantCode] = useState(searchParams.get('tenant') || 'alpha');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +109,15 @@ export function LoginPage() {
           {submitting ? t('auth.signingIn') : t('auth.submit')}
         </button>
       </form>
+
+      <div className="mt-5 border-t border-[#D5DBEC] pt-4 text-center text-sm">
+        <Link
+          to="/pricing"
+          className="font-semibold text-[#5B3FD6] hover:text-[#3B23A8] hover:underline"
+        >
+          {t('auth.viewPlansLink')}
+        </Link>
+      </div>
     </div>
   );
 }

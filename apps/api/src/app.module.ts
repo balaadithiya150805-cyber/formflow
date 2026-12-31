@@ -12,6 +12,8 @@ import { AuthController, AUTH_TOKENS } from './auth/auth.controller';
 import { AuthGuard } from './auth/auth.guard';
 import { JwtTokenService } from './auth/jwt-token.service';
 import { RefreshTokenService } from './auth/refresh-token.service';
+import { BillingController } from './billing/billing.controller';
+import { BillingService } from './billing/billing.service';
 import { DatasourcesController } from './datasources/datasources.controller';
 import { DatasourcesService } from './datasources/datasources.service';
 import { RedisCacheService } from './datasources/redis-cache.service';
@@ -71,6 +73,7 @@ function getJwtConfig() {
     FormStudioController,
     AttachmentsController,
     DatasourcesController,
+    BillingController,
   ],
   providers: [
     {
@@ -120,6 +123,7 @@ function getJwtConfig() {
     AttachmentsService,
     RedisCacheService,
     DatasourcesService,
+    BillingService,
   ],
 })
 export class AppModule {}
