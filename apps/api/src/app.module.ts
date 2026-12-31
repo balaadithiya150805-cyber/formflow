@@ -5,16 +5,24 @@ import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import { AuditController } from './audit/audit.controller';
 import { AuditService } from './audit/audit.service';
+import { AttachmentsController } from './attachments/attachments.controller';
+import { AttachmentsService } from './attachments/attachments.service';
+import { MinioStorageService } from './attachments/minio-storage.service';
 import { AuthController, AUTH_TOKENS } from './auth/auth.controller';
 import { AuthGuard } from './auth/auth.guard';
 import { JwtTokenService } from './auth/jwt-token.service';
 import { RefreshTokenService } from './auth/refresh-token.service';
+import { DatasourcesController } from './datasources/datasources.controller';
+import { DatasourcesService } from './datasources/datasources.service';
+import { RedisCacheService } from './datasources/redis-cache.service';
 import type { Database } from './db/types';
 import { Argon2PasswordHasher } from './platform/argon2-password-hasher';
 import { RuntimeFormsController } from './runtime-forms/runtime-forms.controller';
 import { RuntimeFormsService } from './runtime-forms/runtime-forms.service';
 import { SchemaHubController } from './schema-hub/schema-hub.controller';
 import { SCHEMA_HUB_TOKENS, SchemaHubService } from './schema-hub/schema-hub.service';
+import { FormStudioController } from './studio/studio.controller';
+import { FormStudioService } from './studio/studio.service';
 import { WorkflowController } from './workflow/workflow.controller';
 import { WorkflowService } from './workflow/workflow.service';
 
@@ -60,6 +68,9 @@ function getJwtConfig() {
     RuntimeFormsController,
     WorkflowController,
     AuditController,
+    FormStudioController,
+    AttachmentsController,
+    DatasourcesController,
   ],
   providers: [
     {
@@ -104,6 +115,11 @@ function getJwtConfig() {
     RuntimeFormsService,
     WorkflowService,
     AuditService,
+    FormStudioService,
+    MinioStorageService,
+    AttachmentsService,
+    RedisCacheService,
+    DatasourcesService,
   ],
 })
 export class AppModule {}

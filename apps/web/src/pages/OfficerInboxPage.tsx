@@ -2,6 +2,7 @@ import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { ReadablePayloadView } from '../components/ReadablePayloadView';
 import { EmptyState, ErrorState, LoadingState, PermissionDeniedState } from '../components/StateView';
 import { useAuth } from '../auth/AuthContext';
 import { apiFetch } from '../lib/api';
@@ -28,11 +29,15 @@ interface ActionRecord {
 }
 
 interface SubmissionDetail extends InboxItem {
+  formSchema?: Record<string, unknown>;
+  uiSchema?: Record<string, unknown>;
+  labels?: Record<string, Record<string, string>>;
   actions: ActionRecord[];
 }
 
 export function OfficerInboxPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language || 'en';
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -54,7 +59,9 @@ export function OfficerInboxPage() {
   async function openReview(id: string) {
     setActionError(null);
     setRemarks('');
-    const detail = await apiFetch<SubmissionDetail>(`/api/v1/submissions/${id}`);
+    const detail = await apiFetch<SubmissionDetail>(
+      `/api/v1/submissions/${id}?lang=${encodeURIComponent(lang)}`,
+    );
     setSelected(detail);
   }
 
@@ -82,8 +89,10 @@ export function OfficerInboxPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-lg font-semibold text-primary">{t('inbox.heading')}</h1>
+    <div className="space-y-5">
+      <h1 className="border-b border-[#D5DBEC] pb-3 text-[22px] font-semibold tracking-tight text-[#151A33]">
+        {t('inbox.heading')}
+      </h1>
 
       {inboxQuery.isLoading ? <LoadingState /> : null}
       {inboxQuery.error ? (
@@ -93,36 +102,47 @@ export function OfficerInboxPage() {
         <EmptyState message={t('inbox.empty')} />
       ) : null}
       {inboxQuery.data && inboxQuery.data.items.length > 0 ? (
-        <table className="w-full border-collapse border border-border text-left text-sm">
-          <thead>
-            <tr className="border-b border-border bg-surface text-xs">
-              <th className="p-2">{t('submissions.colReference')}</th>
-              <th className="p-2">{t('hub.colFormName')}</th>
-              <th className="p-2">{t('submissions.colLevel')}</th>
-              <th className="p-2">{t('submissions.colRevision')}</th>
-              <th className="p-2">{t('hub.colActions')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {inboxQuery.data.items.map((item) => (
-              <tr key={item.id} className="border-b border-border">
-                <td className="p-2 font-mono">{item.referenceNo}</td>
-                <td className="p-2">{item.formName}</td>
-                <td className="p-2">L{item.currentLevel}</td>
-                <td className="p-2">r{item.revisionNo}</td>
-                <td className="p-2">
-                  <button
-                    type="button"
-                    onClick={() => void openReview(item.id)}
-                    className="bg-primary px-3 py-1 text-xs font-medium text-white"
-                  >
-                    {t('inbox.reviewBtn')}
-                  </button>
-                </td>
+        <div className="overflow-x-auto rounded-xl border border-[#D5DBEC] bg-white shadow-[0_1px_2px_rgba(17,24,39,0.05)]">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[#D5DBEC] bg-[#FCFCFF] text-xs font-semibold text-[#626C8C]">
+                <th className="px-4 py-3">{t('submissions.colReference')}</th>
+                <th className="px-4 py-3">{t('hub.colFormName')}</th>
+                <th className="px-4 py-3">{t('submissions.colLevel')}</th>
+                <th className="px-4 py-3">{t('submissions.colRevision')}</th>
+                <th className="px-4 py-3">{t('hub.colActions')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {inboxQuery.data.items.map((item, idx) => (
+                <tr
+                  key={item.id}
+                  className={`border-b border-[#D5DBEC] last:border-b-0 hover:bg-[#F5F5FC] ${
+                    idx % 2 === 1 ? 'bg-[#FCFCFF]' : 'bg-white'
+                  }`}
+                >
+                  <td className="px-4 py-3 font-mono text-[13px] font-semibold text-[#151A33]">
+                    {item.referenceNo}
+                  </td>
+                  <td className="px-4 py-3 font-medium text-[#151A33]">{item.formName}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-[#3B23A8]">
+                    L{item.currentLevel}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs text-[#4A5473]">r{item.revisionNo}</td>
+                  <td className="px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => void openReview(item.id)}
+                      className="rounded-lg bg-[#5B3FD6] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#3B23A8]"
+                    >
+                      {t('inbox.reviewBtn')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
 
       <Dialog.Root open={selected !== null} onOpenChange={(o) => !o && setSelected(null)}>
@@ -133,9 +153,15 @@ export function OfficerInboxPage() {
               {t('inbox.reviewTitle')} — {selected?.referenceNo}
             </Dialog.Title>
 
-            <pre className="mt-3 overflow-x-auto bg-surface p-3 font-mono text-xs">
-              {selected ? JSON.stringify(selected.payload, null, 2) : ''}
-            </pre>
+            {selected ? (
+              <ReadablePayloadView
+                payload={selected.payload}
+                formSchema={selected.formSchema}
+                uiSchema={selected.uiSchema}
+                labels={selected.labels}
+                lang={lang}
+              />
+            ) : null}
 
             {selected && selected.actions.length > 0 ? (
               <div className="mt-4">
@@ -172,12 +198,12 @@ export function OfficerInboxPage() {
               </p>
             ) : null}
 
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void performAction('REJECT')}
-                className="border border-error bg-bg px-3 py-1.5 text-xs font-medium text-error"
+                className="h-9 rounded-lg border border-[#C2272E] bg-[#FDECEC] px-3.5 text-xs font-semibold text-[#8F1D1D] hover:bg-[#FDECEC]/80 disabled:opacity-50"
               >
                 {t('inbox.rejectBtn')}
               </button>
@@ -185,7 +211,7 @@ export function OfficerInboxPage() {
                 type="button"
                 disabled={busy}
                 onClick={() => void performAction('RETURN')}
-                className="border border-warning bg-bg px-3 py-1.5 text-xs font-medium text-warning"
+                className="h-9 rounded-lg border border-[#A65708] bg-[#FFF1CC] px-3.5 text-xs font-semibold text-[#7A4708] hover:bg-[#FFF1CC]/80 disabled:opacity-50"
               >
                 {t('inbox.returnBtn')}
               </button>
@@ -193,7 +219,7 @@ export function OfficerInboxPage() {
                 type="button"
                 disabled={busy}
                 onClick={() => void performAction('APPROVE')}
-                className="bg-primary px-3 py-1.5 text-xs font-medium text-white"
+                className="h-9 rounded-lg bg-[#0B7A54] px-4 text-xs font-semibold text-white hover:bg-[#0A5C40] disabled:opacity-50"
               >
                 {busy ? t('inbox.acting') : t('inbox.approveBtn')}
               </button>

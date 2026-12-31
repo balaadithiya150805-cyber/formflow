@@ -1,7 +1,10 @@
 import type {
   FormPackageInput,
   LabelBundle,
+  SupportedLanguage,
   WorkflowDefinition,
+  XDatasourceHint,
+  XFileHint,
   XMaskHint,
   XRelationHint,
 } from '@formflow/form-package-spec';
@@ -28,6 +31,8 @@ export interface IrField {
   enumValues?: string[];
   relation?: XRelationHint;
   mask?: XMaskHint;
+  file?: XFileHint;
+  datasource?: XDatasourceHint;
   indexed: boolean;
 }
 
@@ -43,11 +48,12 @@ export interface FormIR {
   version: number;
   generation: number;
   physicalTable: string;
+  languages: SupportedLanguage[];
   fields: IrField[];
   childGroups: IrChildGroup[];
   workflow: WorkflowDefinition | null;
   uiSchema: Record<string, unknown>;
-  labels: { en: LabelBundle };
+  labels: Partial<Record<SupportedLanguage, LabelBundle>> & { en: LabelBundle };
 }
 
 function toTitleLabel(key: string): string {
@@ -99,7 +105,7 @@ function buildField(
     type = 'date';
   } else if (node.format === 'date-time') {
     type = 'date-time';
-  } else if (node.format === 'uuid' || node['x-relation']) {
+  } else if (node.format === 'uuid' || node['x-relation'] || node['x-file']) {
     type = 'uuid';
   }
 
@@ -137,6 +143,8 @@ function buildField(
     ...(enumValues !== undefined ? { enumValues } : {}),
     ...(node['x-relation'] ? { relation: node['x-relation'] as XRelationHint } : {}),
     ...(node['x-mask'] ? { mask: node['x-mask'] as XMaskHint } : {}),
+    ...(node['x-file'] ? { file: node['x-file'] as XFileHint } : {}),
+    ...(node['x-datasource'] ? { datasource: node['x-datasource'] as XDatasourceHint } : {}),
     indexed,
   };
 }
@@ -162,6 +170,9 @@ export function buildFormIR(
   const childGroups: IrChildGroup[] = [];
   const autoUi: Record<string, unknown> = {};
   const autoLabels: LabelBundle = { ...(pkg.labels?.en ?? {}) };
+  if (!autoLabels['form.title']) {
+    autoLabels['form.title'] = pkg.manifest.name;
+  }
 
   for (const [key, rawProp] of Object.entries(properties)) {
     const resolved = resolveDef(rawProp, definitions);
@@ -209,10 +220,14 @@ export function buildFormIR(
     version: pkg.manifest.version,
     generation,
     physicalTable: resolveTableName(formCode, generation, tenantKey),
+    languages: pkg.manifest.languages ?? ['en'],
     fields,
     childGroups,
     workflow: pkg.workflow ?? null,
     uiSchema: pkg.uiSchema ?? autoUi,
-    labels: { en: autoLabels },
+    labels: {
+      ...(pkg.labels ?? {}),
+      en: autoLabels,
+    },
   };
 }

@@ -1,0 +1,26 @@
+{
+  "name": "@formflow/form-schema-builder",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src test",
+    "test": "jest --config jest.config.cjs"
+  },
+  "dependencies": {
+    "@formflow/form-package-spec": "workspace:*",
+    "@formflow/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@formflow/schema-compiler": "workspace:*",
+    "@formflow/workflow-verifier": "workspace:*",
+    "@types/jest": "29.5.14",
+    "jest": "29.7.0",
+    "ts-jest": "29.2.6",
+    "typescript": "5.8.2"
+  }
+}

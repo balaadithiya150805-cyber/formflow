@@ -4,8 +4,16 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
-import { REGISTERED_X_KEYWORDS, type WorkflowDefinition } from '@formflow/form-package-spec';
+import {
+  extractRequiredLabelKeys,
+  REGISTERED_X_KEYWORDS,
+  SUPPORTED_LANGUAGES,
+  validateLabelCoverage,
+  type SupportedLanguage,
+  type WorkflowDefinition,
+} from '@formflow/form-package-spec';
 import { quoteIdent, type FormIR } from '@formflow/schema-compiler';
 import { transitionSubmission, type WorkflowStatus } from '@formflow/workflow-engine';
 import Ajv, { type ValidateFunction } from 'ajv';
@@ -13,6 +21,8 @@ import addFormats from 'ajv-formats';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { appendAuditEventInTx } from '../audit/audit-writer';
 import type { AccessTokenClaims } from '../auth/jwt-token.service';
+import { AttachmentsService } from '../attachments/attachments.service';
+import { DatasourcesService } from '../datasources/datasources.service';
 import { withTenantContext } from '../db/tenant-context';
 import type { Database } from '../db/types';
 import { maskPayload, maskTypedRow } from './masking';
@@ -26,7 +36,11 @@ export class RuntimeFormsService {
   private readonly ajv: Ajv;
   private readonly validatorCache = new Map<string, ValidateFunction>();
 
-  constructor(@Inject(RUNTIME_TOKENS.APP_DB) private readonly appDb: Kysely<Database>) {
+  constructor(
+    @Inject(RUNTIME_TOKENS.APP_DB) private readonly appDb: Kysely<Database>,
+    @Optional() private readonly attachmentsService?: AttachmentsService,
+    @Optional() private readonly datasourcesService?: DatasourcesService,
+  ) {
     this.ajv = new Ajv({
       allErrors: true,
       strict: true,
@@ -45,6 +59,60 @@ export class RuntimeFormsService {
       this.validatorCache.set(formVersionId, validate);
     }
     return validate;
+  }
+
+  private stripClientSnapshots(raw: unknown): unknown {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      return raw;
+    }
+    const copy = { ...(raw as Record<string, unknown>) };
+    delete copy._snapshots;
+    return copy;
+  }
+
+  private extractAttachmentRefs(ir: FormIR, payload: Record<string, unknown>) {
+    const refs: Array<{ fieldKey: string; attachmentId: string }> = [];
+    for (const f of ir.fields) {
+      if (f.file && typeof payload[f.key] === 'string' && payload[f.key]) {
+        refs.push({ fieldKey: f.key, attachmentId: String(payload[f.key]) });
+      }
+    }
+    return refs;
+  }
+
+  private async resolveDatasourceSnapshots(
+    tenantId: string,
+    ir: FormIR,
+    payload: Record<string, unknown>,
+  ): Promise<Record<string, { value: string; label: string; capturedAt: string }>> {
+    const snapshots: Record<string, { value: string; label: string; capturedAt: string }> = {};
+    if (!this.datasourcesService) return snapshots;
+
+    const capturedAt = new Date().toISOString();
+    for (const f of ir.fields) {
+      if (!f.datasource) continue;
+      const val = payload[f.key];
+      if (val === undefined || val === null || val === '') continue;
+      const strVal = String(val);
+      const { options } = await this.datasourcesService.getOptions(
+        tenantId,
+        f.datasource.datasourceCode,
+        {
+          valueField: f.datasource.valueField,
+          labelField: f.datasource.labelField,
+        },
+      );
+      const match = options.find((o) => o.value === strVal);
+      if (!match) {
+        throw new BadRequestException({
+          code: 'E_DATASOURCE_VALUE_INVALID',
+          message: `Value '${strVal}' is not a valid option for '${f.datasource.datasourceCode}'`,
+          details: [{ path: `/${f.key}`, message: 'Invalid datasource option' }],
+        });
+      }
+      snapshots[f.key] = { value: match.value, label: match.label, capturedAt };
+    }
+    return snapshots;
   }
 
   private validatePayloadOrThrow(
@@ -190,7 +258,44 @@ export class RuntimeFormsService {
     );
   }
 
-  async getPublishedForm(tenantId: string, formCode: string) {
+  private async loadLabelsForVersion(
+    trx: Transaction<Database>,
+    tenantId: string,
+    formVersionId: string,
+    lang: SupportedLanguage = 'en',
+  ): Promise<{ en: Record<string, string>; active: Record<string, string> }> {
+    const enRow = await trx
+      .selectFrom('label_bundles')
+      .select(['labels_json'])
+      .where('tenant_id', '=', tenantId)
+      .where('form_version_id', '=', formVersionId)
+      .where('lang', '=', 'en')
+      .orderBy('bundle_version', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+
+    const enLabels = enRow?.labels_json ?? {};
+    if (lang === 'en') {
+      return { en: enLabels, active: enLabels };
+    }
+
+    const langRow = await trx
+      .selectFrom('label_bundles')
+      .select(['labels_json'])
+      .where('tenant_id', '=', tenantId)
+      .where('form_version_id', '=', formVersionId)
+      .where('lang', '=', lang)
+      .orderBy('bundle_version', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+
+    return {
+      en: enLabels,
+      active: { ...enLabels, ...(langRow?.labels_json ?? {}) },
+    };
+  }
+
+  async getPublishedForm(tenantId: string, formCode: string, lang: SupportedLanguage = 'en') {
     return withTenantContext(this.appDb, tenantId, async (trx) => {
       const def = await trx
         .selectFrom('form_definitions')
@@ -213,26 +318,22 @@ export class RuntimeFormsService {
 
       if (!ver) return null;
 
-      const labelsRow = await trx
-        .selectFrom('label_bundles')
-        .select(['labels_json'])
-        .where('tenant_id', '=', tenantId)
-        .where('form_version_id', '=', ver.id)
-        .where('lang', '=', 'en')
-        .orderBy('bundle_version', 'desc')
-        .limit(1)
-        .executeTakeFirst();
+      const labels = await this.loadLabelsForVersion(trx, tenantId, ver.id, lang);
 
       return {
         formDefinitionId: def.id,
         formVersionId: ver.id,
         code: def.code,
-        name: def.name,
+        name: labels.active['form.title'] ?? def.name,
         version: ver.version,
         generation: ver.generation,
+        lang,
         formSchema: ver.form_schema,
         uiSchema: ver.ui_schema,
-        labels: { en: labelsRow?.labels_json ?? {} },
+        labels: {
+          en: labels.en,
+          [lang]: labels.active,
+        },
       };
     });
   }
@@ -263,8 +364,15 @@ export class RuntimeFormsService {
         .executeTakeFirstOrThrow();
 
       const ir = ver.ir_json as unknown as FormIR;
-      const payload = this.validatePayloadOrThrow(ver.id, ver.form_schema, rawPayload);
+      const payload = this.validatePayloadOrThrow(
+        ver.id,
+        ver.form_schema,
+        this.stripClientSnapshots(rawPayload),
+      );
       await this.verifyRelationsInTx(trx, ir, payload);
+      const snapshots = await this.resolveDatasourceSnapshots(tenantId, ir, payload);
+      const storedPayload =
+        Object.keys(snapshots).length > 0 ? { ...payload, _snapshots: snapshots } : payload;
 
       const wf = await trx
         .selectFrom('workflow_versions')
@@ -301,11 +409,22 @@ export class RuntimeFormsService {
           current_level: initialLevel,
           return_level: null,
           current_revision_no: 1,
-          payload_jsonb: payload,
-          data_snapshots: {},
+          payload_jsonb: storedPayload,
+          data_snapshots: snapshots,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
+
+      const attachmentRefs = this.extractAttachmentRefs(ir, payload);
+      if (attachmentRefs.length > 0 && this.attachmentsService) {
+        await this.attachmentsService.bindAttachmentsInTx(trx, {
+          tenantId,
+          actorId: actor.sub,
+          formCode,
+          submissionId: insertedSub.id,
+          attachmentRefs,
+        });
+      }
 
       await trx
         .insertInto('submission_revisions')
@@ -314,7 +433,7 @@ export class RuntimeFormsService {
           submission_id: insertedSub.id,
           revision_no: 1,
           form_version_id: ver.id,
-          payload_jsonb: payload,
+          payload_jsonb: storedPayload,
           submitted_by: actor.sub,
         })
         .execute();
@@ -468,8 +587,27 @@ export class RuntimeFormsService {
         .executeTakeFirstOrThrow();
 
       const ir = ver.ir_json as unknown as FormIR;
-      const payload = this.validatePayloadOrThrow(ver.id, ver.form_schema, rawPayload);
+      const payload = this.validatePayloadOrThrow(
+        ver.id,
+        ver.form_schema,
+        this.stripClientSnapshots(rawPayload),
+      );
       await this.verifyRelationsInTx(trx, ir, payload);
+      const snapshots = await this.resolveDatasourceSnapshots(tenantId, ir, payload);
+      const storedPayload =
+        Object.keys(snapshots).length > 0 ? { ...payload, _snapshots: snapshots } : payload;
+
+      const attachmentRefs = this.extractAttachmentRefs(ir, payload);
+      if (attachmentRefs.length > 0 && this.attachmentsService) {
+        await this.attachmentsService.bindAttachmentsInTx(trx, {
+          tenantId,
+          actorId: actor.sub,
+          formCode,
+          submissionId: sub.id,
+          attachmentRefs,
+          isResubmit: true,
+        });
+      }
 
       const nextRev = sub.current_revision_no + 1;
 
@@ -480,7 +618,7 @@ export class RuntimeFormsService {
           submission_id: sub.id,
           revision_no: nextRev,
           form_version_id: ver.id,
-          payload_jsonb: payload,
+          payload_jsonb: storedPayload,
           submitted_by: actor.sub,
         })
         .execute();
@@ -492,7 +630,8 @@ export class RuntimeFormsService {
           current_level: resumeLevel,
           return_level: null,
           current_revision_no: nextRev,
-          payload_jsonb: payload,
+          payload_jsonb: storedPayload,
+          data_snapshots: snapshots,
           updated_at: new Date(),
         })
         .where('id', '=', sub.id)
@@ -617,7 +756,11 @@ export class RuntimeFormsService {
     });
   }
 
-  async getSubmissionById(actor: AccessTokenClaims, submissionId: string) {
+  async getSubmissionById(
+    actor: AccessTokenClaims,
+    submissionId: string,
+    lang: SupportedLanguage = 'en',
+  ) {
     return withTenantContext(this.appDb, actor.tenantId, async (trx) => {
       const row = await trx
         .selectFrom('submissions as s')
@@ -669,11 +812,17 @@ export class RuntimeFormsService {
         .execute();
 
       const ir = row.ir_json as unknown as FormIR;
+      const versionLabels = await this.loadLabelsForVersion(
+        trx,
+        actor.tenantId,
+        row.form_version_id,
+        lang,
+      );
       return {
         id: row.id,
         referenceNo: row.reference_no,
         formCode: row.form_code,
-        formName: row.form_name,
+        formName: versionLabels.active['form.title'] ?? row.form_name,
         formDefinitionId: row.form_definition_id,
         formVersionId: row.form_version_id,
         applicantId: row.applicant_id,
@@ -684,7 +833,11 @@ export class RuntimeFormsService {
         payload: maskPayload(row.payload_jsonb, ir),
         formSchema: row.form_schema,
         uiSchema: row.ui_schema,
-        labels: ir.labels,
+        labels: {
+          ...ir.labels,
+          en: versionLabels.en,
+          [lang]: versionLabels.active,
+        },
         maskedFields: ir.fields.filter((f) => Boolean(f.mask)).map((f) => f.key),
         actions: actions.map((a) => ({
           id: a.id,
@@ -766,6 +919,131 @@ export class RuntimeFormsService {
       `.execute(trx);
 
       return res.rows.map((r) => maskTypedRow(r, ir));
+    });
+  }
+
+  async getVersionLabels(tenantId: string, formCode: string, version: number) {
+    return withTenantContext(this.appDb, tenantId, async (trx) => {
+      const ver = await trx
+        .selectFrom('form_definitions as fd')
+        .innerJoin('form_versions as fv', 'fv.form_definition_id', 'fd.id')
+        .select(['fv.id as form_version_id'])
+        .where('fd.tenant_id', '=', tenantId)
+        .where('fd.code', '=', formCode)
+        .where('fv.version', '=', version)
+        .executeTakeFirst();
+
+      if (!ver) return null;
+
+      const rows = await trx
+        .selectFrom('label_bundles')
+        .select(['lang', 'bundle_version', 'labels_json', 'created_at'])
+        .where('tenant_id', '=', tenantId)
+        .where('form_version_id', '=', ver.form_version_id)
+        .orderBy('bundle_version', 'desc')
+        .execute();
+
+      const bundles: Record<string, { bundleVersion: number; labels: Record<string, string> }> = {};
+      for (const r of rows) {
+        if (!bundles[r.lang]) {
+          bundles[r.lang] = { bundleVersion: r.bundle_version, labels: r.labels_json };
+        }
+      }
+
+      return { formCode, version, formVersionId: ver.form_version_id, bundles };
+    });
+  }
+
+  async updateVersionLabels(
+    actor: AccessTokenClaims,
+    formCode: string,
+    version: number,
+    lang: string,
+    labelsInput: Record<string, string>,
+  ) {
+    if (!(SUPPORTED_LANGUAGES as readonly string[]).includes(lang)) {
+      throw new BadRequestException({
+        code: 'E_UNSUPPORTED_LANGUAGE',
+        message: `Unsupported language '${lang}'`,
+      });
+    }
+    const typedLang = lang as SupportedLanguage;
+    const tenantId = actor.tenantId;
+
+    return withTenantContext(this.appDb, tenantId, async (trx) => {
+      const ver = await trx
+        .selectFrom('form_definitions as fd')
+        .innerJoin('form_versions as fv', 'fv.form_definition_id', 'fd.id')
+        .select(['fv.id as form_version_id', 'fv.form_schema', 'fv.ui_schema'])
+        .where('fd.tenant_id', '=', tenantId)
+        .where('fd.code', '=', formCode)
+        .where('fv.version', '=', version)
+        .executeTakeFirst();
+
+      if (!ver) {
+        throw new NotFoundException({ code: 'E_NOT_FOUND', message: 'Form version not found' });
+      }
+
+      const requiredKeys = extractRequiredLabelKeys(ver.form_schema, ver.ui_schema);
+      const coverageErrors = validateLabelCoverage({
+        languages: [typedLang],
+        requiredKeys,
+        labels: { [typedLang]: labelsInput },
+        allowAutoEnglish: false,
+      });
+
+      if (coverageErrors.length > 0) {
+        throw new BadRequestException({
+          code: coverageErrors[0]!.code,
+          message: coverageErrors[0]!.message,
+          details: coverageErrors,
+        });
+      }
+
+      await sql`
+        SELECT pg_advisory_xact_lock(hashtext(${`${tenantId}:${ver.form_version_id}:${typedLang}`}))
+      `.execute(trx);
+
+      const latest = await trx
+        .selectFrom('label_bundles')
+        .select(['bundle_version'])
+        .where('tenant_id', '=', tenantId)
+        .where('form_version_id', '=', ver.form_version_id)
+        .where('lang', '=', typedLang)
+        .orderBy('bundle_version', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+
+      const nextBundleVersion = latest ? latest.bundle_version + 1 : 1;
+
+      await trx
+        .insertInto('label_bundles')
+        .values({
+          tenant_id: tenantId,
+          form_version_id: ver.form_version_id,
+          lang: typedLang,
+          bundle_version: nextBundleVersion,
+          labels_json: labelsInput,
+        })
+        .execute();
+
+      await appendAuditEventInTx(trx, {
+        tenantId,
+        actorId: actor.sub,
+        actorRole: actor.role,
+        action: 'labels.updated',
+        entityType: 'label_bundle',
+        entityId: ver.form_version_id,
+        payload: { formCode, version, lang: typedLang, bundleVersion: nextBundleVersion },
+      });
+
+      return {
+        formCode,
+        version,
+        formVersionId: ver.form_version_id,
+        lang: typedLang,
+        bundleVersion: nextBundleVersion,
+      };
     });
   }
 }

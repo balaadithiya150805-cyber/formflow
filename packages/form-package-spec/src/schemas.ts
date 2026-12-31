@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SUPPORTED_LANGUAGES } from './labels.js';
 import { FORM_CODE_REGEX } from './limits.js';
 
 export const manifestSchema = z
@@ -10,6 +11,7 @@ export const manifestSchema = z
     name: z.string().min(1).max(120),
     version: z.number().int().min(1),
     tenantCode: z.string().min(1).max(32).optional(),
+    languages: z.array(z.enum(SUPPORTED_LANGUAGES)).min(1).default(['en']),
   })
   .strict();
 
@@ -39,6 +41,8 @@ export const formPackageInputSchema = z
     labels: z
       .object({
         en: labelsSchema.optional(),
+        ta: labelsSchema.optional(),
+        hi: labelsSchema.optional(),
       })
       .optional(),
   })

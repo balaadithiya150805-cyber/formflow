@@ -1,7 +1,8 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { WorkflowDefinition } from '@formflow/form-package-spec';
 import {
   compileFormPackage,
+  quoteIdent,
   type FormIR,
   type PublishPlan,
 } from '@formflow/schema-compiler';
@@ -11,6 +12,10 @@ import { appendAuditEventInTx } from '../audit/audit-writer';
 import { withTenantContext } from '../db/tenant-context';
 import type { Database } from '../db/types';
 import type { AccessTokenClaims } from '../auth/jwt-token.service';
+import {
+  countActiveOfficersByDesignation,
+  mapActiveAssigneesByLevel,
+} from '../workflow/org-directory.helper';
 
 export const SCHEMA_HUB_TOKENS = {
   APP_DB: 'FORMFLOW_DB',
@@ -74,26 +79,8 @@ export class SchemaHubService {
     tenantId: string,
     workflow: WorkflowDefinition,
   ): Promise<void> {
-    const rows = await trx
-      .selectFrom('memberships as m')
-      .innerJoin('identities as i', 'i.id', 'm.identity_id')
-      .innerJoin('designations as d', 'd.id', 'm.designation_id')
-      .select(['d.code as designation_code'])
-      .where('m.tenant_id', '=', tenantId)
-      .where('m.status', '=', 'active')
-      .where('i.status', '=', 'active')
-      .where('m.role', 'in', ['officer', 'tenant_admin'])
-      .execute();
-
-    const countsByCode = new Map<string, number>();
-    for (const r of rows) {
-      countsByCode.set(r.designation_code, (countsByCode.get(r.designation_code) ?? 0) + 1);
-    }
-
-    const activeAssigneesByLevel: Record<number, number> = {};
-    for (const lvl of workflow.levels) {
-      activeAssigneesByLevel[lvl.level] = countsByCode.get(lvl.designationCode) ?? 0;
-    }
+    const countsByCode = await countActiveOfficersByDesignation(trx, tenantId);
+    const activeAssigneesByLevel = mapActiveAssigneesByLevel(workflow, countsByCode);
 
     const verified = verifyWorkflowDefinition(workflow, activeAssigneesByLevel);
     if (!verified.ok) {
@@ -263,16 +250,20 @@ export class SchemaHubService {
           .execute();
       }
 
-      await trx
-        .insertInto('label_bundles')
-        .values({
-          tenant_id: tenantId,
-          form_version_id: insertedVer.id,
-          lang: 'en',
-          bundle_version: 1,
-          labels_json: plan.ir.labels.en,
-        })
-        .execute();
+      for (const lang of plan.ir.languages) {
+        const bundle = plan.ir.labels[lang];
+        if (!bundle) continue;
+        await trx
+          .insertInto('label_bundles')
+          .values({
+            tenant_id: tenantId,
+            form_version_id: insertedVer.id,
+            lang,
+            bundle_version: 1,
+            labels_json: bundle,
+          })
+          .execute();
+      }
 
       await trx
         .insertInto('route_registry')
@@ -358,6 +349,165 @@ export class SchemaHubService {
         .executeTakeFirst();
 
       return row?.openapi_json ?? null;
+    });
+  }
+
+  /**
+   * Permanently deletes a tenant-scoped form (draft + published versions, workflow/label/route
+   * registry rows, submissions/revisions/actions/attachments, ref_counters, and generated
+   * physical tables in forms.*) inside one transaction on formflow_ddl.
+   */
+  async deleteFormByCode(
+    actor: AccessTokenClaims,
+    formCode: string,
+  ): Promise<{ deleted: true; formCode: string }> {
+    const tenantId = actor.tenantId;
+    const expectedPrefix = `t_${tenantKeyFromId(tenantId)}_f_${formCode}_g`;
+    const safeTableRegex = /^t_[a-f0-9]{8}_f_[a-z0-9]{1,12}_g[0-9]+(_[a-z][a-z0-9_]{0,40})?$/;
+
+    return withTenantContext(this.ddlDb, tenantId, async (trx) => {
+      await sql`SELECT pg_advisory_xact_lock(hashtext(${tenantId} || ':' || ${formCode}))`.execute(trx);
+
+      const def = await trx
+        .selectFrom('form_definitions')
+        .select(['id', 'code', 'name'])
+        .where('tenant_id', '=', tenantId)
+        .where('code', '=', formCode)
+        .executeTakeFirst();
+
+      const draft = await trx
+        .selectFrom('form_drafts')
+        .select(['id'])
+        .where('tenant_id', '=', tenantId)
+        .where('code', '=', formCode)
+        .executeTakeFirst();
+
+      if (!def && !draft) {
+        throw new NotFoundException({ code: 'E_NOT_FOUND', message: 'Form not found' });
+      }
+
+      const childTables = new Set<string>();
+      const parentTables = new Set<string>();
+
+      if (def) {
+        const versions = await trx
+          .selectFrom('form_versions')
+          .select(['id', 'physical_table', 'ir_json'])
+          .where('tenant_id', '=', tenantId)
+          .where('form_definition_id', '=', def.id)
+          .execute();
+
+        const versionIds = versions.map((v) => v.id);
+        for (const v of versions) {
+          parentTables.add(v.physical_table);
+          const ir = v.ir_json as unknown as Partial<FormIR> | null;
+          if (ir?.childGroups && Array.isArray(ir.childGroups)) {
+            for (const cg of ir.childGroups) {
+              if (typeof cg.tableName === 'string') {
+                childTables.add(cg.tableName);
+              }
+            }
+          }
+        }
+
+        const subs = await trx
+          .selectFrom('submissions')
+          .select(['id'])
+          .where('tenant_id', '=', tenantId)
+          .where('form_definition_id', '=', def.id)
+          .execute();
+        const subIds = subs.map((s) => s.id);
+
+        await trx
+          .deleteFrom('submission_attachments')
+          .where('tenant_id', '=', tenantId)
+          .where('form_code', '=', formCode)
+          .execute();
+
+        if (subIds.length > 0) {
+          await trx
+            .deleteFrom('workflow_actions')
+            .where('tenant_id', '=', tenantId)
+            .where('submission_id', 'in', subIds)
+            .execute();
+
+          await trx
+            .deleteFrom('submission_revisions')
+            .where('tenant_id', '=', tenantId)
+            .where('submission_id', 'in', subIds)
+            .execute();
+
+          await trx
+            .deleteFrom('submissions')
+            .where('tenant_id', '=', tenantId)
+            .where('form_definition_id', '=', def.id)
+            .execute();
+        }
+
+        if (versionIds.length > 0) {
+          await trx
+            .deleteFrom('route_registry')
+            .where('tenant_id', '=', tenantId)
+            .where('form_version_id', 'in', versionIds)
+            .execute();
+
+          await trx
+            .deleteFrom('label_bundles')
+            .where('tenant_id', '=', tenantId)
+            .where('form_version_id', 'in', versionIds)
+            .execute();
+
+          await trx
+            .deleteFrom('workflow_versions')
+            .where('tenant_id', '=', tenantId)
+            .where('form_version_id', 'in', versionIds)
+            .execute();
+
+          await trx
+            .deleteFrom('form_versions')
+            .where('tenant_id', '=', tenantId)
+            .where('form_definition_id', '=', def.id)
+            .execute();
+        }
+
+        await trx
+          .deleteFrom('form_definitions')
+          .where('tenant_id', '=', tenantId)
+          .where('id', '=', def.id)
+          .execute();
+
+        await trx
+          .deleteFrom('ref_counters')
+          .where('tenant_id', '=', tenantId)
+          .where('form_code', '=', formCode)
+          .execute();
+
+        for (const tbl of [...childTables, ...parentTables]) {
+          if (tbl.startsWith(expectedPrefix) && safeTableRegex.test(tbl)) {
+            await sql.raw(`DROP TABLE IF EXISTS "forms".${quoteIdent(tbl)}`).execute(trx);
+          }
+        }
+      }
+
+      if (draft) {
+        await trx
+          .deleteFrom('form_drafts')
+          .where('tenant_id', '=', tenantId)
+          .where('code', '=', formCode)
+          .execute();
+      }
+
+      await appendAuditEventInTx(trx, {
+        tenantId,
+        actorId: actor.sub,
+        actorRole: actor.role,
+        action: 'form.deleted',
+        entityType: 'form_definition',
+        entityId: def?.id ?? draft!.id,
+        payload: { formCode, hadPublished: Boolean(def), hadDraft: Boolean(draft) },
+      });
+
+      return { deleted: true, formCode };
     });
   }
 }

@@ -256,9 +256,38 @@ formSchema:
       expect(res.ok).toBe(false);
       if (res.ok) return;
       expect(res.errors.some((e) => e.path === '/properties/choice/oneOf')).toBe(true);
-      expect(res.errors.some((e) => e.code === 'E_DATASOURCE_UNSUPPORTED')).toBe(true);
+      expect(res.errors.some((e) => e.code === 'E_INVALID_X_DATASOURCE')).toBe(true);
       expect(res.errors.some((e) => e.path === '/properties/remote/$ref')).toBe(true);
       expect(res.errors.some((e) => e.path === '/properties/dyn/patternProperties')).toBe(true);
+    });
+
+    it('compiles x-file and x-datasource fields into IR and uuid/varchar columns', () => {
+      const res = compileFormPackage({
+        manifest: { specVersion: '0.1.0', code: 'p10a01', name: 'P10A', version: 1 },
+        formSchema: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['doc_id', 'district'],
+          properties: {
+            doc_id: {
+              type: 'string',
+              format: 'uuid',
+              'x-file': { accept: ['application/pdf', 'image/png'], maxSizeMb: 5 },
+            },
+            district: {
+              type: 'string',
+              'x-datasource': { datasourceCode: 'districts', valueField: 'value', labelField: 'label' },
+            },
+          },
+        },
+      });
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      const docField = res.plan.ir.fields.find((f) => f.key === 'doc_id');
+      const dsField = res.plan.ir.fields.find((f) => f.key === 'district');
+      expect(docField?.type).toBe('uuid');
+      expect(docField?.file?.maxSizeMb).toBe(5);
+      expect(dsField?.datasource?.datasourceCode).toBe('districts');
     });
 
     it('rejects oversized (>1 MB) and deeply nested (>8 levels) payloads', () => {
@@ -282,6 +311,56 @@ formSchema:
       if (!deepRes.ok) {
         expect(deepRes.errors[0]?.code).toBe('E_MAX_DEPTH_EXCEEDED');
       }
+    });
+  });
+
+  describe('Multilingual Label Coverage Gate (P8)', () => {
+    it('passes when all declared languages (en, ta, hi) have complete non-empty labels', () => {
+      const res = compileFormPackage({
+        manifest: {
+          specVersion: '0.1.0',
+          code: 'ml01',
+          name: 'Multilingual Form',
+          version: 1,
+          languages: ['en', 'ta', 'hi'],
+        },
+        formSchema: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { full_name: { type: 'string', maxLength: 80 } },
+        },
+        labels: {
+          en: { 'form.title': 'Multilingual Form', 'field.full_name.label': 'Full Name' },
+          ta: { 'form.title': 'பன்மொழி படிவம்', 'field.full_name.label': 'முழு பெயர்' },
+          hi: { 'form.title': 'बहुभाषी फॉर्म', 'field.full_name.label': 'पूरा नाम' },
+        },
+      });
+      expect(res.ok).toBe(true);
+    });
+
+    it('rejects missing or whitespace-only translations with E_MISSING_LABEL_KEY', () => {
+      const res = compileFormPackage({
+        manifest: {
+          specVersion: '0.1.0',
+          code: 'ml02',
+          name: 'Incomplete',
+          version: 1,
+          languages: ['en', 'ta'],
+        },
+        formSchema: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { full_name: { type: 'string' } },
+        },
+        labels: {
+          en: { 'form.title': 'Incomplete', 'field.full_name.label': '   ' },
+          ta: { 'form.title': 'படிவம்' },
+        },
+      });
+      expect(res.ok).toBe(false);
+      if (res.ok) return;
+      expect(res.errors.some((e) => e.path === '/labels/en/field.full_name.label')).toBe(true);
+      expect(res.errors.some((e) => e.path === '/labels/ta/field.full_name.label')).toBe(true);
     });
   });
 });

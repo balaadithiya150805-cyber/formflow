@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -34,19 +35,31 @@ export function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md border border-border bg-bg p-6">
-      <h1 className="text-lg font-semibold text-primary">{t('auth.heading')}</h1>
-      <p className="mt-1 text-sm text-text-muted">{t('auth.subheading')}</p>
+    <div className="mx-auto mt-6 max-w-md rounded-xl border border-[#D5DBEC] bg-white p-8 shadow-[0_1px_2px_rgba(17,24,39,0.05)]">
+      <picture className="mx-auto mb-4 block">
+        <source srcSet="/formflowlogo.png" media="(prefers-reduced-motion: reduce)" />
+        <img
+          src="/flowlogo.gif"
+          alt="FormFlow"
+          className="mx-auto h-36 w-auto max-w-full object-contain"
+        />
+      </picture>
+
+      <h1 className="text-center text-sm font-medium text-[#4A5473]">{t('auth.subheading')}</h1>
 
       {error ? (
-        <div className="mt-4 border border-error bg-bg p-3 text-sm text-error" role="alert">
-          {error}
+        <div
+          className="mt-4 flex items-start gap-2 rounded-lg border border-[#C2272E]/40 bg-[#FDECEC] p-3 text-sm font-medium text-[#8F1D1D]"
+          role="alert"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
         </div>
       ) : null}
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-4">
+      <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
         <div>
-          <label htmlFor="tenantCode" className="block text-sm font-medium text-text">
+          <label htmlFor="tenantCode" className="block text-sm font-semibold text-[#151A33]">
             {t('auth.tenantCode')}
           </label>
           <input
@@ -55,12 +68,12 @@ export function LoginPage() {
             required
             value={tenantCode}
             onChange={(e) => setTenantCode(e.target.value)}
-            className="mt-1 w-full border border-border bg-bg px-3 py-2 text-sm text-text"
+            className="mt-1.5 w-full px-3 py-2 text-sm"
           />
         </div>
 
         <div>
-          <label htmlFor="email" className="block text-sm font-medium text-text">
+          <label htmlFor="email" className="block text-sm font-semibold text-[#151A33]">
             {t('auth.email')}
           </label>
           <input
@@ -69,12 +82,12 @@ export function LoginPage() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full border border-border bg-bg px-3 py-2 text-sm text-text"
+            className="mt-1.5 w-full px-3 py-2 text-sm"
           />
         </div>
 
         <div>
-          <label htmlFor="password" className="block text-sm font-medium text-text">
+          <label htmlFor="password" className="block text-sm font-semibold text-[#151A33]">
             {t('auth.password')}
           </label>
           <input
@@ -83,14 +96,14 @@ export function LoginPage() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full border border-border bg-bg px-3 py-2 text-sm text-text"
+            className="mt-1.5 w-full px-3 py-2 text-sm"
           />
         </div>
 
         <button
           type="submit"
           disabled={submitting}
-          className="w-full bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90 disabled:opacity-60"
+          className="h-10 w-full rounded-lg bg-[#5B3FD6] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#3B23A8] disabled:opacity-60"
         >
           {submitting ? t('auth.signingIn') : t('auth.submit')}
         </button>

@@ -3,29 +3,76 @@
 @tailwind utilities;
 
 :root {
-  --bg: #ffffff;
-  --surface: #f3f4f6;
-  --border: #d1d5db;
-  --text: #1f2937;
-  --text-muted: #4b5563;
-  --primary: #1b365d;
-  --accent: #1d5fa8;
-  --success: #166534;
-  --warning: #92400e;
-  --error: #b42318;
-  --info: #1d5fa8;
-  --radius: 4px;
+  /* FormFlow Royal Indigo + Aqua Design Tokens (§1) */
+  --ff-primary: #5b3fd6;
+  --ff-primary-strong: #3b23a8;
+  --ff-primary-tint: #ece9ff;
+  --ff-primary-tint-soft: #f2f1ff;
+  --ff-indigo-border: #d5d3f5;
+  --ff-ink: #151a33;
+  --ff-text-secondary: #4a5473;
+  --ff-text-muted: #626c8c;
+  --ff-border: #d5dbec;
+  --ff-surface-page: #f5f5fc;
+  --ff-surface-card: #ffffff;
+  --ff-surface-subtle: #fcfcff;
+  --ff-surface-alt: #f2f4fb;
+  --ff-aqua: #0b7a8c;
+  --ff-aqua-deep: #0b6f82;
+  --ff-success: #0b7a54;
+  --ff-success-ink: #0a5c40;
+  --ff-success-tint: #e1f7ee;
+  --ff-warning: #a65708;
+  --ff-warning-ink: #7a4708;
+  --ff-warning-tint: #fff1cc;
+  --ff-error: #c2272e;
+  --ff-error-ink: #8f1d1d;
+  --ff-error-tint: #fdecec;
+
+  /* Semantic aliases mapped to Tailwind config */
+  --bg: var(--ff-surface-card);
+  --surface: var(--ff-surface-page);
+  --border: var(--ff-border);
+  --text: var(--ff-ink);
+  --text-muted: var(--ff-text-muted);
+  --primary: var(--ff-primary);
+  --accent: var(--ff-aqua);
+  --success: var(--ff-success);
+  --warning: var(--ff-warning);
+  --error: var(--ff-error);
+  --info: var(--ff-primary);
+  --radius: 8px;
   --space: 8px;
 }
 
 body {
-  background-color: var(--bg);
-  color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--ff-surface-page);
+  color: var(--ff-ink);
+  font-family: 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Devanagari', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ff-primary);
   outline-offset: 2px;
+}
+
+@layer base {
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  select,
+  textarea {
+    border-radius: 8px;
+    border: 1px solid var(--ff-border);
+    background-color: var(--ff-surface-card);
+    color: var(--ff-ink);
+    transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+  }
+
+  input:not([type='checkbox']):not([type='radio']):not([type='file']):focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--ff-primary);
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(91, 63, 214, 0.2);
+  }
 }
