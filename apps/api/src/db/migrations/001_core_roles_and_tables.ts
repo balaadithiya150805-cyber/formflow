@@ -1,4 +1,5 @@
 import { Kysely, sql } from 'kysely';
+import { safeRoleSql } from '../migration-helpers';
 
 const TENANT_TABLES = [
   'departments',
@@ -27,12 +28,15 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'formflow_app') THEN
         CREATE ROLE formflow_app NOSUPERUSER NOCREATEDB NOCREATEROLE LOGIN PASSWORD 'dev_app_pw';
       END IF;
+    EXCEPTION
+      WHEN insufficient_privilege THEN
+        RAISE NOTICE 'Skipping role creation on managed Postgres without CREATEROLE privilege';
     END
     $$;
   `.execute(db);
 
-  await sql`GRANT USAGE, CREATE ON SCHEMA forms TO formflow_ddl`.execute(db);
-  await sql`GRANT USAGE ON SCHEMA public, forms TO formflow_app`.execute(db);
+  await safeRoleSql(db, 'GRANT USAGE, CREATE ON SCHEMA forms TO formflow_ddl');
+  await safeRoleSql(db, 'GRANT USAGE ON SCHEMA public, forms TO formflow_app');
 
   await sql`
     CREATE TABLE IF NOT EXISTS tenants (
@@ -187,10 +191,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   `.execute(db);
 
   // Least-privilege grants for formflow_app
-  await sql`GRANT SELECT, INSERT, UPDATE ON identities TO formflow_app`.execute(db);
-  await sql`GRANT SELECT ON tenants TO formflow_app`.execute(db);
-  await sql`GRANT SELECT, INSERT, UPDATE, DELETE ON departments, designations, memberships, refresh_tokens, outbox, ref_counters TO formflow_app`.execute(db);
-  await sql`GRANT SELECT, INSERT ON audit_logs TO formflow_app`.execute(db);
+  await safeRoleSql(db, 'GRANT SELECT, INSERT, UPDATE ON identities TO formflow_app');
+  await safeRoleSql(db, 'GRANT SELECT ON tenants TO formflow_app');
+  await safeRoleSql(db, 'GRANT SELECT, INSERT, UPDATE, DELETE ON departments, designations, memberships, refresh_tokens, outbox, ref_counters TO formflow_app');
+  await safeRoleSql(db, 'GRANT SELECT, INSERT ON audit_logs TO formflow_app');
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {

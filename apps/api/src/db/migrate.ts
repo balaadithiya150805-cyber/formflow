@@ -1,10 +1,8 @@
 import { runMigrations } from './migrator';
+import { getAdminDbUrl } from './pg-pool';
 
 async function main(): Promise<void> {
-  const url =
-    process.env.DATABASE_ADMIN_URL ??
-    process.env.DB_OWNER_URL ??
-    'postgres://postgres:postgres@127.0.0.1:5433/formflow';
+  const url = getAdminDbUrl();
   await runMigrations(url);
   console.log('Migrations applied successfully');
 }

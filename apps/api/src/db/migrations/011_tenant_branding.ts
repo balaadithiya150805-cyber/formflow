@@ -1,4 +1,5 @@
 import { sql, type Kysely } from 'kysely';
+import { safeRoleSql } from '../migration-helpers';
 
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`
@@ -88,8 +89,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     $$;
   `.execute(db);
 
-  await sql`GRANT SELECT, INSERT, UPDATE ON tenant_branding TO formflow_app`.execute(db);
-  await sql`GRANT EXECUTE ON FUNCTION public.get_public_tenant_branding(text) TO formflow_app`.execute(db);
+  await safeRoleSql(db, 'GRANT SELECT, INSERT, UPDATE ON tenant_branding TO formflow_app');
+  await safeRoleSql(db, 'GRANT EXECUTE ON FUNCTION public.get_public_tenant_branding(text) TO formflow_app');
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {

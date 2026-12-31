@@ -1,21 +1,17 @@
-import { Pool } from 'pg';
 import { Argon2PasswordHasher } from '../platform/argon2-password-hasher';
+import { createPgPool, getAdminDbUrl } from './pg-pool';
 
 /**
- * Local development seed script (fake demo tenants & accounts only).
- * Refuses to run when NODE_ENV === 'production'.
+ * Local development / staging demo seed script (fake demo tenants & accounts only).
+ * Refuses to run when NODE_ENV === 'production' unless RUN_SEED_ON_BOOT === 'true'.
  */
 async function seed(): Promise<void> {
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('Refusing to run dev seed in production');
+  if (process.env.NODE_ENV === 'production' && process.env.RUN_SEED_ON_BOOT !== 'true') {
+    throw new Error('Refusing to run dev seed in production without RUN_SEED_ON_BOOT=true');
   }
 
-  const url =
-    process.env.DATABASE_ADMIN_URL ??
-    process.env.DB_OWNER_URL ??
-    'postgres://postgres:postgres@127.0.0.1:5433/formflow';
-
-  const pool = new Pool({ connectionString: url });
+  const url = getAdminDbUrl();
+  const pool = createPgPool(url);
   const hasher = new Argon2PasswordHasher({ memoryCost: 19456, timeCost: 2, parallelism: 1 });
   const demoPasswordHash = await hasher.hash('DemoUser!2026');
 

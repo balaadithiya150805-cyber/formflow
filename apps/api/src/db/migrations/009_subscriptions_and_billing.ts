@@ -1,4 +1,5 @@
 import { sql, type Kysely } from 'kysely';
+import { safeRoleSql } from '../migration-helpers';
 
 const TENANT_BILLING_TABLES = [
   'tenant_subscriptions',
@@ -94,17 +95,17 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   }
 
   // Least-privilege grants
-  await sql`GRANT SELECT ON subscription_plans TO formflow_app, formflow_ddl`.execute(db);
-  await sql`GRANT SELECT, INSERT, UPDATE ON tenant_subscriptions TO formflow_app`.execute(db);
-  await sql`GRANT SELECT ON tenant_subscriptions TO formflow_ddl`.execute(db);
-  await sql`GRANT SELECT, INSERT ON subscription_invoices TO formflow_app`.execute(db);
-  await sql`GRANT SELECT, INSERT, UPDATE ON service_requests TO formflow_app`.execute(db);
-  await sql`GRANT INSERT ON tenants TO formflow_app`.execute(db);
-  await sql`GRANT USAGE, SELECT ON SEQUENCE invoice_number_seq TO formflow_app`.execute(db);
+  await safeRoleSql(db, 'GRANT SELECT ON subscription_plans TO formflow_app, formflow_ddl');
+  await safeRoleSql(db, 'GRANT SELECT, INSERT, UPDATE ON tenant_subscriptions TO formflow_app');
+  await safeRoleSql(db, 'GRANT SELECT ON tenant_subscriptions TO formflow_ddl');
+  await safeRoleSql(db, 'GRANT SELECT, INSERT ON subscription_invoices TO formflow_app');
+  await safeRoleSql(db, 'GRANT SELECT, INSERT, UPDATE ON service_requests TO formflow_app');
+  await safeRoleSql(db, 'GRANT INSERT ON tenants TO formflow_app');
+  await safeRoleSql(db, 'GRANT USAGE, SELECT ON SEQUENCE invoice_number_seq TO formflow_app');
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
-  await sql`REVOKE INSERT ON tenants FROM formflow_app`.execute(db);
+  await safeRoleSql(db, 'REVOKE INSERT ON tenants FROM formflow_app');
   for (const table of [...TENANT_BILLING_TABLES].reverse()) {
     await sql.raw(`DROP TABLE IF EXISTS ${table}`).execute(db);
   }

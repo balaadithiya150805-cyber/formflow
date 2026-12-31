@@ -1,4 +1,5 @@
 import { Kysely, sql } from 'kysely';
+import { safeRoleSql } from '../migration-helpers';
 
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`
@@ -30,9 +31,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       WITH CHECK (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid)
   `.execute(db);
 
-  await sql`GRANT SELECT, INSERT ON workflow_actions TO formflow_app`.execute(db);
+  await safeRoleSql(db, 'GRANT SELECT, INSERT ON workflow_actions TO formflow_app');
   // Allow formflow_ddl to verify active officer assignee pools during locked publish
-  await sql`GRANT SELECT ON memberships, departments, designations, identities TO formflow_ddl`.execute(db);
+  await safeRoleSql(db, 'GRANT SELECT ON memberships, departments, designations, identities TO formflow_ddl');
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {

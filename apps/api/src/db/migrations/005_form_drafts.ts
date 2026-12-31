@@ -1,4 +1,5 @@
 import { Kysely, sql } from 'kysely';
+import { safeRoleSql } from '../migration-helpers';
 
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`
@@ -26,7 +27,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       WITH CHECK (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid)
   `.execute(db);
 
-  await sql`GRANT SELECT, INSERT, UPDATE, DELETE ON form_drafts TO formflow_app`.execute(db);
+  await safeRoleSql(db, 'GRANT SELECT, INSERT, UPDATE, DELETE ON form_drafts TO formflow_app');
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {

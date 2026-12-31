@@ -2,7 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { Controller, Get, Module } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Kysely, PostgresDialect } from 'kysely';
-import { Pool } from 'pg';
+import { createPgPool, getAppDbUrl, getDdlDbUrl } from './db/pg-pool';
 import { AuditController } from './audit/audit.controller';
 import { AuditService } from './audit/audit.service';
 import { AttachmentsController } from './attachments/attachments.controller';
@@ -50,8 +50,15 @@ function getJwtConfig() {
       accessTtlSeconds: Number(process.env.JWT_ACCESS_TTL_SECONDS ?? 900),
     };
   }
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_EPHEMERAL_JWT !== 'true') {
+    throw new Error(
+      'JWT_PRIVATE_KEY_PEM and JWT_PUBLIC_KEY_PEM are required in production (or set ALLOW_EPHEMERAL_JWT=true for ephemeral staging keys)',
+    );
+  }
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('JWT_PRIVATE_KEY_PEM and JWT_PUBLIC_KEY_PEM are required in production');
+    console.warn(
+      '[FormFlow] Generating ephemeral RSA JWT keys for staging. Set JWT_PRIVATE_KEY_PEM and JWT_PUBLIC_KEY_PEM for persistent sessions across restarts.',
+    );
   }
   const { privateKey, publicKey } = generateKeyPairSync('rsa', {
     modulusLength: 2048,
@@ -85,19 +92,19 @@ function getJwtConfig() {
     {
       provide: AUTH_TOKENS.DB,
       useFactory: () => {
-        const url =
-          process.env.DB_APP_URL ??
-          'postgres://formflow_app:dev_app_pw@127.0.0.1:5433/formflow';
-        return new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: url }) }) });
+        const url = getAppDbUrl();
+        return new Kysely<Database>({
+          dialect: new PostgresDialect({ pool: createPgPool(url) }),
+        });
       },
     },
     {
       provide: SCHEMA_HUB_TOKENS.DDL_DB,
       useFactory: () => {
-        const url =
-          process.env.DB_DDL_URL ??
-          'postgres://formflow_ddl:dev_ddl_pw@127.0.0.1:5433/formflow';
-        return new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: url }) }) });
+        const url = getDdlDbUrl();
+        return new Kysely<Database>({
+          dialect: new PostgresDialect({ pool: createPgPool(url) }),
+        });
       },
     },
     {

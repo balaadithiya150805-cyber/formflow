@@ -1,5 +1,5 @@
 import { Kysely, Migration, MigrationProvider, Migrator, PostgresDialect } from 'kysely';
-import { Pool } from 'pg';
+import { createPgPool } from './pg-pool';
 import * as m001 from './migrations/001_core_roles_and_tables';
 import * as m002 from './migrations/002_form_registry';
 import * as m003 from './migrations/003_runtime_submissions';
@@ -34,7 +34,7 @@ class StaticMigrationProvider implements MigrationProvider {
 }
 
 export async function runMigrations(connectionString: string): Promise<void> {
-  const pool = new Pool({ connectionString });
+  const pool = createPgPool(connectionString);
   const db = new Kysely<Database>({
     dialect: new PostgresDialect({ pool }),
   });

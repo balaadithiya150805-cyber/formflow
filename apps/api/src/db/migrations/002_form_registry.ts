@@ -1,4 +1,5 @@
 import { Kysely, sql } from 'kysely';
+import { safeRoleSql } from '../migration-helpers';
 
 const REGISTRY_TABLES = [
   'form_definitions',
@@ -91,14 +92,14 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   }
 
   // Runtime app role: read-only on registry tables
-  await sql`GRANT SELECT ON form_definitions, form_versions, workflow_versions, label_bundles, route_registry TO formflow_app`.execute(db);
+  await safeRoleSql(db, 'GRANT SELECT ON form_definitions, form_versions, workflow_versions, label_bundles, route_registry TO formflow_app');
 
   // Compiler DDL role: immutable registry inserts + form_definitions upsert + audit log append
-  await sql`GRANT USAGE ON SCHEMA public TO formflow_ddl`.execute(db);
-  await sql`GRANT SELECT ON tenants, identities, designations TO formflow_ddl`.execute(db);
-  await sql`GRANT REFERENCES (id) ON tenants, departments, designations TO formflow_ddl`.execute(db);
-  await sql`GRANT SELECT, INSERT, UPDATE ON form_definitions TO formflow_ddl`.execute(db);
-  await sql`GRANT SELECT, INSERT ON form_versions, workflow_versions, label_bundles, route_registry, audit_logs TO formflow_ddl`.execute(db);
+  await safeRoleSql(db, 'GRANT USAGE ON SCHEMA public TO formflow_ddl');
+  await safeRoleSql(db, 'GRANT SELECT ON tenants, identities, designations TO formflow_ddl');
+  await safeRoleSql(db, 'GRANT REFERENCES (id) ON tenants, departments, designations TO formflow_ddl');
+  await safeRoleSql(db, 'GRANT SELECT, INSERT, UPDATE ON form_definitions TO formflow_ddl');
+  await safeRoleSql(db, 'GRANT SELECT, INSERT ON form_versions, workflow_versions, label_bundles, route_registry, audit_logs TO formflow_ddl');
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {

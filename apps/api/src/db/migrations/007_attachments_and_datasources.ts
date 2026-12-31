@@ -1,4 +1,5 @@
 import { sql, type Kysely } from 'kysely';
+import { safeRoleSql } from '../migration-helpers';
 
 const P10A_TABLES = ['submission_attachments', 'datasource_definitions'] as const;
 
@@ -53,8 +54,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   }
 
   // No hard DELETE on submitted evidence
-  await sql`GRANT SELECT, INSERT, UPDATE ON submission_attachments TO formflow_app`.execute(db);
-  await sql`GRANT SELECT, INSERT, UPDATE, DELETE ON datasource_definitions TO formflow_app`.execute(db);
+  await safeRoleSql(db, 'GRANT SELECT, INSERT, UPDATE ON submission_attachments TO formflow_app');
+  await safeRoleSql(db, 'GRANT SELECT, INSERT, UPDATE, DELETE ON datasource_definitions TO formflow_app');
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {

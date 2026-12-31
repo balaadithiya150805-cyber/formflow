@@ -1,4 +1,5 @@
 import { sql, type Kysely } from 'kysely';
+import { safeRoleSql } from '../migration-helpers';
 
 const SUPER_ADMIN_ALL_TABLES = [
   'tenants',
@@ -55,13 +56,13 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   }
 
   // 5. Least-privilege grants for platform operations via formflow_app
-  await sql`GRANT UPDATE ON tenants TO formflow_app`.execute(db);
-  await sql`GRANT UPDATE ON subscription_plans TO formflow_app`.execute(db);
+  await safeRoleSql(db, 'GRANT UPDATE ON tenants TO formflow_app');
+  await safeRoleSql(db, 'GRANT UPDATE ON subscription_plans TO formflow_app');
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
-  await sql`REVOKE UPDATE ON subscription_plans FROM formflow_app`.execute(db);
-  await sql`REVOKE UPDATE ON tenants FROM formflow_app`.execute(db);
+  await safeRoleSql(db, 'REVOKE UPDATE ON subscription_plans FROM formflow_app');
+  await safeRoleSql(db, 'REVOKE UPDATE ON tenants FROM formflow_app');
 
   for (const table of SUPER_ADMIN_READ_TABLES) {
     await sql.raw(`DROP POLICY IF EXISTS super_admin_read ON ${table}`).execute(db);

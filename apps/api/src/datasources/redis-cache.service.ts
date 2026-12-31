@@ -4,10 +4,17 @@ import Redis from 'ioredis';
 @Injectable()
 export class RedisCacheService implements OnModuleDestroy {
   private client: Redis | null = null;
+  private warnedMissing = false;
 
   private getClient(): Redis | null {
     const url = process.env.REDIS_URL;
-    if (!url) return null;
+    if (!url) {
+      if (!this.warnedMissing && process.env.NODE_ENV === 'production') {
+        this.warnedMissing = true;
+        console.warn('[FormFlow] REDIS_URL not configured — caching is disabled.');
+      }
+      return null;
+    }
     if (!this.client) {
       this.client = new Redis(url, {
         lazyConnect: true,

@@ -1,4 +1,5 @@
 import { Kysely, sql } from 'kysely';
+import { safeRoleSql } from '../migration-helpers';
 
 const RUNTIME_TABLES = ['submissions', 'submission_revisions'] as const;
 
@@ -55,8 +56,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     `).execute(db);
   }
 
-  await sql`GRANT SELECT, INSERT, UPDATE ON submissions TO formflow_app`.execute(db);
-  await sql`GRANT SELECT, INSERT ON submission_revisions TO formflow_app`.execute(db);
+  await safeRoleSql(db, 'GRANT SELECT, INSERT, UPDATE ON submissions TO formflow_app');
+  await safeRoleSql(db, 'GRANT SELECT, INSERT ON submission_revisions TO formflow_app');
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
